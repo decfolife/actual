@@ -19,6 +19,7 @@ import { app as budgetApp } from './budget/app';
 import { app as budgetFilesApp } from './budgetfiles/app';
 import { app as dashboardApp } from './dashboard/app';
 import * as db from './db';
+import { app as debtTermsApp } from './debt-terms/app';
 import * as encryption from './encryption';
 import { app as encryptionApp } from './encryption/app';
 import { DocumentDirError, withErrorCode } from './errors';
@@ -148,6 +149,7 @@ app.combine(
   transactionsApp,
   accountsApp,
   accountGroupsApp,
+  debtTermsApp,
   payeesApp,
   spreadsheetApp,
   syncApp,

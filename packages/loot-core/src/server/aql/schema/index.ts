@@ -86,6 +86,15 @@ export const schema = {
     sort_order: f('float'),
     tombstone: f('boolean'),
   },
+  debt_terms: {
+    id: f('id'),
+    account_id: f('id', { ref: 'accounts' }),
+    apr: f('float'),
+    min_payment: f('integer'),
+    due_day: f('integer'),
+    sort_order: f('float'),
+    tombstone: f('boolean'),
+  },
   categories: {
     id: f('id'),
     name: f('string'),
