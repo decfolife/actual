@@ -19,6 +19,7 @@ import {
   DebtPayoffGraph,
 } from '#components/reports/graphs/DebtPayoffGraph';
 import type { DebtPayoffPoint } from '#components/reports/graphs/DebtPayoffGraph';
+import { DebtPayoffSchedule } from '#components/reports/reports/DebtPayoffSchedule';
 import { AmountInput } from '#components/util/AmountInput';
 import { useSetDebtOrderMutation, useSetDebtTermsMutation } from '#debt-terms';
 import { useAccountBalances } from '#hooks/useAccountBalances';
@@ -147,7 +148,7 @@ export function DebtPayoff() {
           </Trans>
         </Text>
       ) : (
-        <View style={{ gap: 20 }}>
+        <View style={{ gap: 20, flexShrink: 0 }}>
           <View
             style={{
               flexDirection: 'row',
@@ -369,6 +370,10 @@ export function DebtPayoff() {
               );
             })}
           </View>
+
+          {!plan.neverPaysOff && (
+            <DebtPayoffSchedule debts={debts} plan={plan} />
+          )}
 
           {!plan.neverPaysOff && (
             <View

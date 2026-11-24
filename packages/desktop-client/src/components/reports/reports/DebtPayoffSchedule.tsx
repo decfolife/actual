@@ -1,0 +1,164 @@
+import { Trans, useTranslation } from 'react-i18next';
+
+import { theme } from '@actual-app/components/theme';
+import { View } from '@actual-app/components/view';
+import type { Debt, PayoffPlan } from '@actual-app/core/shared/debt-payoff';
+import * as monthUtils from '@actual-app/core/shared/months';
+
+import { PrivacyFilter } from '#components/PrivacyFilter';
+import { debtColor } from '#components/reports/graphs/DebtPayoffGraph';
+import { useFormat } from '#hooks/useFormat';
+import { useLocale } from '#hooks/useLocale';
+
+type DebtPayoffScheduleProps = {
+  debts: Debt[];
+  plan: PayoffPlan;
+};
+
+const cellStyle = {
+  padding: '7px 10px',
+  textAlign: 'right',
+  whiteSpace: 'nowrap',
+  borderBottom: `1px solid ${theme.tableBorder}`,
+  borderRight: `1px solid ${theme.tableBorder}`,
+} as const;
+
+const headStyle = {
+  ...cellStyle,
+  position: 'sticky',
+  top: 0,
+  zIndex: 2,
+  backgroundColor: theme.tableHeaderBackground,
+  color: theme.tableHeaderText,
+  fontWeight: 700,
+} as const;
+
+/**
+ * Month-by-month payments per debt. A bold, tinted cell is where the extra
+ * (snowball) money went; * marks the payment that clears the debt.
+ */
+export function DebtPayoffSchedule({ debts, plan }: DebtPayoffScheduleProps) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const locale = useLocale();
+  const money = (v: number) => format(v, 'financial');
+
+  if (plan.months.length === 0) {
+    return null;
+  }
+
+  return (
+    <View
+      style={{
+        backgroundColor: theme.tableBackground,
+        border: `1px solid ${theme.tableBorder}`,
+        borderRadius: 4,
+        overflow: 'auto',
+        maxHeight: 520,
+      }}
+    >
+      <table
+        style={{
+          borderCollapse: 'separate',
+          borderSpacing: 0,
+          color: theme.tableText,
+          fontSize: 14,
+        }}
+      >
+        <thead>
+          <tr>
+            <th style={{ ...headStyle, textAlign: 'center' }}>#</th>
+            <th style={{ ...headStyle, textAlign: 'left' }}>
+              <Trans>Month</Trans>
+            </th>
+            {debts.map((d, i) => (
+              <th key={d.id} style={headStyle}>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    width: 10,
+                    height: 10,
+                    borderRadius: 2,
+                    marginRight: 6,
+                    backgroundColor: debtColor(i),
+                  }}
+                />
+                {d.name}
+              </th>
+            ))}
+            <th style={headStyle}>
+              <Trans>Snowball</Trans>
+            </th>
+            <th style={headStyle}>
+              <Trans>Total paid</Trans>
+            </th>
+            <th style={headStyle}>
+              <Trans>Remaining</Trans>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {plan.months.map(m => {
+            let snowball = 0;
+            return (
+              <tr
+                key={m.month}
+                style={{
+                  backgroundColor: theme.tableBackground,
+                }}
+              >
+                <td style={{ ...cellStyle, textAlign: 'center' }}>{m.index}</td>
+                <td style={{ ...cellStyle, textAlign: 'left' }}>
+                  {monthUtils.format(m.month, 'MMM yyyy', locale)}
+                </td>
+                {debts.map(d => {
+                  const p = m.payments.find(x => x.debtId === d.id);
+                  const paid = p?.paid ?? 0;
+                  if (!p || paid === 0) {
+                    return (
+                      <td key={d.id} style={cellStyle}>
+                        -
+                      </td>
+                    );
+                  }
+                  const isTarget = paid > d.minPayment;
+                  snowball += Math.max(0, paid - d.minPayment);
+                  const clears = (m.balances[d.id] ?? 0) === 0;
+                  return (
+                    <td
+                      key={d.id}
+                      style={{
+                        ...cellStyle,
+                        fontWeight: isTarget ? 700 : 400,
+                        backgroundColor: isTarget
+                          ? theme.noticeBackgroundLight
+                          : undefined,
+                      }}
+                      title={
+                        clears ? t('This payment pays off the debt') : undefined
+                      }
+                    >
+                      <PrivacyFilter>
+                        {clears ? '*' : ''}
+                        {money(paid)}
+                      </PrivacyFilter>
+                    </td>
+                  );
+                })}
+                <td style={cellStyle}>
+                  <PrivacyFilter>{money(snowball)}</PrivacyFilter>
+                </td>
+                <td style={cellStyle}>
+                  <PrivacyFilter>{money(m.totalPaid)}</PrivacyFilter>
+                </td>
+                <td style={{ ...cellStyle, fontWeight: 600 }}>
+                  <PrivacyFilter>{money(m.totalBalance)}</PrivacyFilter>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </View>
+  );
+}
