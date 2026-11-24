@@ -12,6 +12,7 @@ import { Calendar } from './reports/Calendar';
 import { CashFlow } from './reports/CashFlow';
 import { Crossover } from './reports/Crossover';
 import { CustomReport } from './reports/CustomReport';
+import { DebtPayoff } from './reports/DebtPayoff';
 import { Formula } from './reports/Formula';
 import { MonteCarlo } from './reports/monte-carlo/MonteCarlo';
 import { NetWorth } from './reports/NetWorth';
@@ -87,6 +88,14 @@ export function ReportRouter() {
         element={
           <ReportBoundary>
             <AgeOfMoney />
+          </ReportBoundary>
+        }
+      />
+      <Route
+        path="/debt-payoff"
+        element={
+          <ReportBoundary>
+            <DebtPayoff />
           </ReportBoundary>
         }
       />

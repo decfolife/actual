@@ -671,6 +671,10 @@ export function Overview({ dashboard }: OverviewProps) {
                     </Popover>
                   </DialogTrigger>
 
+                  <Button onPress={() => navigate('/reports/debt-payoff')}>
+                    <Trans>Debt payoff</Trans>
+                  </Button>
+
                   {/* The Editing Button */}
                   {isEditing ? (
                     <Button
