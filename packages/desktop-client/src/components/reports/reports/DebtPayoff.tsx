@@ -14,7 +14,10 @@ import type { DebtTermsEntity } from '@actual-app/core/types/models';
 
 import { Page, PageHeader } from '#components/Page';
 import { PrivacyFilter } from '#components/PrivacyFilter';
-import { DebtPayoffGraph } from '#components/reports/graphs/DebtPayoffGraph';
+import {
+  debtColor,
+  DebtPayoffGraph,
+} from '#components/reports/graphs/DebtPayoffGraph';
 import type { DebtPayoffPoint } from '#components/reports/graphs/DebtPayoffGraph';
 import { AmountInput } from '#components/util/AmountInput';
 import { useSetDebtOrderMutation, useSetDebtTermsMutation } from '#debt-terms';
@@ -225,6 +228,8 @@ export function DebtPayoff() {
           <View
             style={{
               border: `1px solid ${theme.tableBorder}`,
+              backgroundColor: theme.tableBackground,
+              color: theme.tableText,
               borderRadius: 4,
             }}
           >
@@ -232,6 +237,7 @@ export function DebtPayoff() {
               style={{
                 flexDirection: 'row',
                 backgroundColor: theme.tableHeaderBackground,
+                color: theme.tableHeaderText,
                 fontWeight: 600,
               }}
             >
@@ -274,7 +280,26 @@ export function DebtPayoff() {
                     borderTop: `1px solid ${theme.tableBorder}`,
                   }}
                 >
-                  <Text style={{ ...cell, flex: 2 }}>{a.name}</Text>
+                  <View
+                    style={{
+                      ...cell,
+                      flex: 2,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: 3,
+                        flexShrink: 0,
+                        backgroundColor: debtColor(i),
+                      }}
+                    />
+                    <Text style={{ fontWeight: 500 }}>{a.name}</Text>
+                  </View>
                   <Text style={cell}>
                     <PrivacyFilter>
                       {money(-(balances[a.id] ?? 0))}
@@ -345,10 +370,21 @@ export function DebtPayoff() {
             })}
           </View>
 
-          <DebtPayoffGraph
-            series={debts.map(d => ({ id: d.id, name: d.name }))}
-            data={chartData}
-          />
+          {!plan.neverPaysOff && (
+            <View
+              style={{
+                backgroundColor: theme.tableBackground,
+                border: `1px solid ${theme.tableBorder}`,
+                borderRadius: 4,
+                padding: 12,
+              }}
+            >
+              <DebtPayoffGraph
+                series={debts.map(d => ({ id: d.id, name: d.name }))}
+                data={chartData}
+              />
+            </View>
+          )}
         </View>
       )}
     </Page>
@@ -384,8 +420,8 @@ function TermInput({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View>
-      <Text style={{ color: theme.pageTextSubdued }}>{label}</Text>
-      <Text style={{ fontSize: 20, fontWeight: 600 }}>
+      <Text style={{ color: theme.pageText, fontWeight: 500 }}>{label}</Text>
+      <Text style={{ fontSize: 22, fontWeight: 700, color: theme.pageText }}>
         <PrivacyFilter>{value}</PrivacyFilter>
       </Text>
     </View>

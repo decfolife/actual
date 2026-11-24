@@ -5,18 +5,34 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  Legend,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 
-import {
-  getColorScale,
-  useRechartsAnimation,
-} from '#components/reports/chart-theme';
+import { useRechartsAnimation } from '#components/reports/chart-theme';
 import { Container } from '#components/reports/Container';
 import { useFormat } from '#hooks/useFormat';
 import { usePrivacyMode } from '#hooks/usePrivacyMode';
+
+/** Saturated, clearly distinct colors so each debt is easy to tell apart. */
+export const DEBT_COLORS = [
+  '#1f77b4',
+  '#d62728',
+  '#2ca02c',
+  '#ff7f0e',
+  '#9467bd',
+  '#8c564b',
+  '#e377c2',
+  '#17becf',
+  '#bcbd22',
+  '#393b79',
+];
+
+export function debtColor(index: number) {
+  return DEBT_COLORS[index % DEBT_COLORS.length];
+}
 
 export type DebtPayoffSeries = { id: string; name: string };
 export type DebtPayoffPoint = { month: string } & Record<
@@ -34,10 +50,9 @@ export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
   const format = useFormat();
   const privacyMode = usePrivacyMode();
   const animationProps = useRechartsAnimation();
-  const colors = getColorScale('qualitative');
 
   return (
-    <Container style={{ height: 320 }}>
+    <Container style={{ height: 380 }}>
       {(width, height) => (
         <AreaChart
           width={width}
@@ -48,17 +63,21 @@ export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
           <XAxis
             dataKey="month"
-            tick={{ fill: theme.reportsLabel, fontSize: 12 }}
-            tickLine={{ stroke: theme.reportsLabel }}
+            tick={{ fill: theme.tableText, fontSize: 13 }}
+            tickLine={{ stroke: theme.tableText }}
             minTickGap={30}
           />
           <YAxis
             tickFormatter={value =>
               privacyMode ? '•••' : format(value, 'financial-no-decimals')
             }
-            tick={{ fill: theme.reportsLabel, fontSize: 12 }}
-            tickLine={{ stroke: theme.reportsLabel }}
+            tick={{ fill: theme.tableText, fontSize: 13 }}
+            tickLine={{ stroke: theme.tableText }}
             width={80}
+          />
+          <Legend
+            verticalAlign="bottom"
+            wrapperStyle={{ color: theme.tableText, fontSize: 13 }}
           />
           <Tooltip
             isAnimationActive={false}
@@ -75,9 +94,10 @@ export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
               stackId="debt"
               dataKey={s.id}
               name={s.name}
-              stroke={colors[i % colors.length]}
-              fill={colors[i % colors.length]}
-              fillOpacity={0.6}
+              stroke={theme.tableBackground}
+              strokeWidth={1}
+              fill={debtColor(i)}
+              fillOpacity={0.95}
               {...animationProps}
             />
           ))}
