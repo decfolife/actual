@@ -58,7 +58,7 @@ type BudgetCategoriesProps = {
   categoryGroups: CategoryGroupEntity[];
   editingCell: { id: string; cell: string } | null;
   onBudgetAction: (month: string, action: string, arg: unknown) => void;
-  onShowActivity: (id: CategoryEntity['id'], month?: string) => void;
+  onShowActivity: (id: CategoryEntity['id'] | string[], month?: string) => void;
   onEditName: (id: CategoryEntity['id']) => void;
   onEditMonth: (id: CategoryEntity['id'], month: string) => void;
   onSaveCategory: (category: CategoryEntity) => void;
@@ -445,6 +445,7 @@ export const BudgetCategories = memo<BudgetCategoriesProps>(
                 <HiddenCategoriesRow
                   hiddenGroups={item.hiddenGroups}
                   categoryGroups={categoryGroups}
+                  onShowActivity={onShowActivity}
                 />
               );
               break;

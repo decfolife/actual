@@ -127,9 +127,13 @@ export function Budget() {
     });
   };
 
-  const onShowActivity = (categoryId, month) => {
+  const onShowActivity = (categoryId: string | string[], month: string) => {
+    // An array is a group of categories (e.g. the hidden ones)
+    const isMultiple = Array.isArray(categoryId);
     const filterConditions = [
-      { field: 'category', op: 'is', value: categoryId, type: 'id' },
+      isMultiple
+        ? { field: 'category', op: 'oneOf', value: categoryId, type: 'id' }
+        : { field: 'category', op: 'is', value: categoryId, type: 'id' },
       {
         field: 'date',
         op: 'is',
@@ -142,7 +146,7 @@ export function Budget() {
       state: {
         goBack: true,
         filterConditions,
-        categoryId,
+        categoryId: isMultiple ? undefined : categoryId,
       },
     });
   };

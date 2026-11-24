@@ -106,6 +106,8 @@ export function getHiddenGroups(
 type HiddenCategoriesRowProps = {
   hiddenGroups: HiddenGroup[];
   categoryGroups: CategoryGroupEntity[];
+  /** Opens the transactions of these categories for a month */
+  onShowActivity: (ids: string[], month: string) => void;
 };
 
 /**
@@ -116,6 +118,7 @@ type HiddenCategoriesRowProps = {
 export function HiddenCategoriesRow({
   hiddenGroups,
   categoryGroups,
+  onShowActivity,
 }: HiddenCategoriesRowProps) {
   const { t } = useTranslation();
   const [categoryExpandedStatePref] = useGlobalPref('categoryExpandedState');
@@ -296,7 +299,11 @@ export function HiddenCategoriesRow({
       </View>
       <RenderMonths>
         {({ month }) => (
-          <HiddenCategoriesMonth month={month} categoryIds={categoryIds} />
+          <HiddenCategoriesMonth
+            month={month}
+            categoryIds={categoryIds}
+            onShowActivity={onShowActivity}
+          />
         )}
       </RenderMonths>
     </Row>
@@ -340,12 +347,14 @@ type Totals = { budgeted: number; spent: number; balance: number };
 type HiddenCategoriesMonthProps = {
   month: string;
   categoryIds: CategoryEntity['id'][];
+  onShowActivity: (ids: string[], month: string) => void;
 };
 
 // The hidden categories' totals for one month
 function HiddenCategoriesMonth({
   month,
   categoryIds,
+  onShowActivity,
 }: HiddenCategoriesMonthProps) {
   const format = useFormat();
   const [values, setValues] = useState<Record<string, Totals>>({});
@@ -384,7 +393,23 @@ function HiddenCategoriesMonth({
         <CategoryValues key={id} id={id} onValues={onValues} />
       ))}
       <View style={cell}>{format(total.budgeted, 'financial')}</View>
-      <View style={cell}>{format(total.spent, 'financial')}</View>
+      {/* Like a category's Outflows: a non-zero amount opens its transactions */}
+      <View
+        style={{
+          ...cell,
+          ...(total.spent !== 0 && {
+            cursor: 'pointer',
+            ':hover': { textDecoration: 'underline' },
+          }),
+        }}
+        onClick={
+          total.spent !== 0
+            ? () => onShowActivity(categoryIds, month)
+            : undefined
+        }
+      >
+        {format(total.spent, 'financial')}
+      </View>
       <View style={{ ...cell, paddingRight: styles.monthRightPadding }}>
         {format(total.balance, 'financial')}
       </View>
