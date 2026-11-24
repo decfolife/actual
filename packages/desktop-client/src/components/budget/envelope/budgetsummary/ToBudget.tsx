@@ -12,6 +12,7 @@ import { useFormat } from '#hooks/useFormat';
 import { envelopeBudget } from '#spreadsheet/bindings';
 
 import { ToBudgetAmount } from './ToBudgetAmount';
+import { ToBudgetBreakdown } from './ToBudgetBreakdown';
 import { ToBudgetMenu } from './ToBudgetMenu';
 
 type ToBudgetProps = {
@@ -100,11 +101,14 @@ export function ToBudget({
         placement="bottom"
         isOpen={menuOpen}
         onOpenChange={closeMenu}
-        style={{ width: 200, margin: 1 }}
+        style={{ width: 280, margin: 1 }}
         isNonModal
         {...position}
       >
         <span tabIndex={-1} ref={ref}>
+          {menuStep === 'actions' && (
+            <ToBudgetBreakdown month={month} onNavigate={closeMenu} />
+          )}
           {menuStep === 'actions' && (
             <ToBudgetMenu
               onTransfer={() => setMenuStep('transfer')}
