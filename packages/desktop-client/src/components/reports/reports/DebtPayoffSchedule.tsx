@@ -6,13 +6,14 @@ import type { Debt, PayoffPlan } from '@actual-app/core/shared/debt-payoff';
 import * as monthUtils from '@actual-app/core/shared/months';
 
 import { PrivacyFilter } from '#components/PrivacyFilter';
-import { debtColor } from '#components/reports/graphs/DebtPayoffGraph';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 
 type DebtPayoffScheduleProps = {
   debts: Debt[];
   plan: PayoffPlan;
+  /** Swatch color by debt id */
+  colors: Record<string, string>;
 };
 
 const cellStyle = {
@@ -40,7 +41,11 @@ const headStyle = {
  * Month-by-month payments per debt. A bold, tinted cell is where the extra
  * (snowball) money went; * marks the payment that clears the debt.
  */
-export function DebtPayoffSchedule({ debts, plan }: DebtPayoffScheduleProps) {
+export function DebtPayoffSchedule({
+  debts,
+  plan,
+  colors,
+}: DebtPayoffScheduleProps) {
   const { t } = useTranslation();
   const format = useFormat();
   const locale = useLocale();
@@ -77,7 +82,7 @@ export function DebtPayoffSchedule({ debts, plan }: DebtPayoffScheduleProps) {
             <th style={{ ...headStyle, textAlign: 'left' }}>
               <Trans>Month</Trans>
             </th>
-            {debts.map((d, i) => (
+            {debts.map(d => (
               <th key={d.id} style={headStyle}>
                 <span
                   style={{
@@ -86,7 +91,7 @@ export function DebtPayoffSchedule({ debts, plan }: DebtPayoffScheduleProps) {
                     height: 10,
                     borderRadius: 2,
                     marginRight: 6,
-                    backgroundColor: debtColor(i),
+                    backgroundColor: colors[d.id],
                   }}
                 />
                 {d.name}

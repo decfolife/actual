@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { projectPayoff } from './debt-payoff';
+import { projectPayoff, sortByPriority } from './debt-payoff';
 import type { Debt } from './debt-payoff';
 
 const start = '2026-12';
@@ -196,5 +196,33 @@ describe('projectPayoff', () => {
       '2026-12',
       '2027-01',
     ]);
+  });
+});
+
+describe('sortByPriority', () => {
+  const debts = [
+    { ...card, order: 3 },
+    { ...loan, order: 1 },
+    { ...car, order: 2 },
+  ];
+  const ids = (strategy: Parameters<typeof sortByPriority>[1]) =>
+    sortByPriority(debts, strategy).map(d => d.id);
+
+  it('lists debts in the order each strategy targets them', () => {
+    expect(ids('avalanche')).toEqual(['card', 'car', 'loan']);
+    expect(ids('snowball')).toEqual(['loan', 'card', 'car']);
+    expect(ids('highest-payment')).toEqual(['car', 'card', 'loan']);
+    expect(ids('custom')).toEqual(['loan', 'car', 'card']);
+  });
+
+  it('puts the smaller balance first when APRs tie', () => {
+    const sorted = sortByPriority(
+      [
+        { ...card, id: 'a', balance: 2000 },
+        { ...card, id: 'b', balance: 1000 },
+      ],
+      'avalanche',
+    );
+    expect(sorted.map(d => d.id)).toEqual(['b', 'a']);
   });
 });

@@ -106,11 +106,20 @@ function priorityCompare(
       default:
         break;
     }
-    // Stable, deterministic tie-breakers.
+    // Ties: higher APR, then smaller balance.
     if (diff !== 0) return diff;
-    if (strategy !== 'avalanche' && a.apr !== b.apr) return b.apr - a.apr;
+    if (a.apr !== b.apr) return b.apr - a.apr;
+    if (balances[a.id] !== balances[b.id]) {
+      return balances[a.id] - balances[b.id];
+    }
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   };
+}
+
+/** The debts in the order the strategy targets them, at today's balances. */
+export function sortByPriority(debts: Debt[], strategy: DebtStrategy): Debt[] {
+  const balances = Object.fromEntries(debts.map(d => [d.id, d.balance]));
+  return [...debts].sort(priorityCompare(strategy, balances));
 }
 
 /**

@@ -7,7 +7,10 @@ import { Select } from '@actual-app/components/select';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
-import { projectPayoff } from '@actual-app/core/shared/debt-payoff';
+import {
+  projectPayoff,
+  sortByPriority,
+} from '@actual-app/core/shared/debt-payoff';
 import type { Debt, DebtStrategy } from '@actual-app/core/shared/debt-payoff';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { DebtTermsEntity } from '@actual-app/core/types/models';
@@ -62,29 +65,33 @@ export function DebtPayoff() {
     [allTerms],
   );
 
-  // Negative balance = money owed. Rows follow the saved order only in
-  // custom mode, so they don't jump around while terms are being entered.
-  const orderOf = (id: string) =>
-    termsByAccount.get(id)?.sort_order ?? Number.MAX_SAFE_INTEGER;
-  const debtAccounts = openAccounts
+  // Negative balance = money owed.
+  const owedAccounts = openAccounts
     .filter(a => (balances[a.id] ?? 0) < 0)
-    .sort(
-      (a, b) =>
-        (strategy === 'custom' ? orderOf(a.id) - orderOf(b.id) : 0) ||
-        a.name.localeCompare(b.name),
-    );
+    .sort((a, b) => a.name.localeCompare(b.name));
+  // Colors follow the names, so a debt keeps its color in every strategy
+  const colors = Object.fromEntries(
+    owedAccounts.map((a, i) => [a.id, debtColor(i)]),
+  );
 
-  const debts: Debt[] = debtAccounts.map(a => {
-    const tm = termsByAccount.get(a.id);
-    return {
-      id: a.id,
-      name: a.name,
-      balance: -(balances[a.id] ?? 0),
-      apr: tm?.apr ?? 0,
-      minPayment: tm?.min_payment ?? 0,
-      order: tm?.sort_order,
-    };
-  });
+  // Rows and columns are listed in the order the strategy pays them
+  const debts: Debt[] = sortByPriority(
+    owedAccounts.map(a => {
+      const tm = termsByAccount.get(a.id);
+      return {
+        id: a.id,
+        name: a.name,
+        balance: -(balances[a.id] ?? 0),
+        apr: tm?.apr ?? 0,
+        minPayment: tm?.min_payment ?? 0,
+        order: tm?.sort_order,
+      };
+    }),
+    strategy,
+  );
+  const debtAccounts = debts.flatMap(
+    d => owedAccounts.find(a => a.id === d.id) ?? [],
+  );
 
   const startMonth = monthUtils.addMonths(monthUtils.currentMonth(), 1);
   const plan = projectPayoff(debts, {
@@ -309,7 +316,7 @@ export function DebtPayoff() {
                         height: 12,
                         borderRadius: 3,
                         flexShrink: 0,
-                        backgroundColor: debtColor(i),
+                        backgroundColor: colors[a.id],
                       }}
                     />
                     <Text style={{ fontWeight: 500 }}>{a.name}</Text>
@@ -409,7 +416,7 @@ export function DebtPayoff() {
           </View>
 
           {!plan.neverPaysOff && (
-            <DebtPayoffSchedule debts={debts} plan={plan} />
+            <DebtPayoffSchedule debts={debts} plan={plan} colors={colors} />
           )}
 
           {!plan.neverPaysOff && (
@@ -422,7 +429,11 @@ export function DebtPayoff() {
               }}
             >
               <DebtPayoffGraph
-                series={debts.map(d => ({ id: d.id, name: d.name }))}
+                series={debts.map(d => ({
+                  id: d.id,
+                  name: d.name,
+                  color: colors[d.id],
+                }))}
                 data={chartData}
               />
             </View>

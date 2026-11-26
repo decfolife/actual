@@ -34,7 +34,7 @@ export function debtColor(index: number) {
   return DEBT_COLORS[index % DEBT_COLORS.length];
 }
 
-export type DebtPayoffSeries = { id: string; name: string };
+export type DebtPayoffSeries = { id: string; name: string; color: string };
 export type DebtPayoffPoint = { month: string } & Record<
   string,
   number | string
@@ -87,7 +87,7 @@ export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
             ]}
             labelFormatter={label => t('Month: {{month}}', { month: label })}
           />
-          {series.map((s, i) => (
+          {series.map(s => (
             <Area
               key={s.id}
               type="monotone"
@@ -96,7 +96,7 @@ export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
               name={s.name}
               stroke={theme.tableBackground}
               strokeWidth={1}
-              fill={debtColor(i)}
+              fill={s.color}
               fillOpacity={0.95}
               {...animationProps}
             />
