@@ -30,9 +30,6 @@ const rowClassName = css({
   ':hover': { backgroundColor: theme.tableRowBackgroundHover },
 });
 
-// Room for a scrollbar that overlaps the right edge
-const lastCellStyle = { paddingRight: 18 } as const;
-
 const headStyle = {
   ...cellStyle,
   position: 'sticky',
@@ -74,14 +71,12 @@ export function DebtPayoffSchedule({
   return (
     <View
       style={{
-        // Only as wide as the table
+        // Only as wide as the table. Every month is listed and the page
+        // scrolls, with the header row staying at the top.
         alignSelf: 'flex-start',
-        maxWidth: '100%',
         backgroundColor: theme.tableBackground,
         border: `1px solid ${theme.tableBorder}`,
         borderRadius: 4,
-        overflow: 'auto',
-        maxHeight: 520,
       }}
     >
       <table
@@ -125,7 +120,7 @@ export function DebtPayoffSchedule({
             <th style={headStyle}>
               <Trans>Total interest</Trans>
             </th>
-            <th style={{ ...headStyle, ...lastCellStyle }}>
+            <th style={headStyle}>
               <Trans>Remaining</Trans>
             </th>
           </tr>
@@ -185,7 +180,7 @@ export function DebtPayoffSchedule({
                 <td style={cellStyle}>
                   <PrivacyFilter>{money(interestToDate[i])}</PrivacyFilter>
                 </td>
-                <td style={{ ...cellStyle, ...lastCellStyle, fontWeight: 600 }}>
+                <td style={{ ...cellStyle, fontWeight: 600 }}>
                   <PrivacyFilter>{money(m.totalBalance)}</PrivacyFilter>
                 </td>
               </tr>
