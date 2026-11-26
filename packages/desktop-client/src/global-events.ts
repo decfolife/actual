@@ -202,7 +202,7 @@ export function handleGlobalEvents(store: AppStore, queryClient: QueryClient) {
           title: t('Local data was discarded'),
           sticky: true,
           message: t(
-            'This browser has discarded the data Actual keeps on this device, which can happen in private windows. Changes can no longer be saved in this tab. Reload the page; a budget on a sync server can then be downloaded again.',
+            'This browser has discarded the data MyYNAB keeps on this device, which can happen in private windows. Changes can no longer be saved in this tab. Reload the page; a budget on a sync server can then be downloaded again.',
           ),
         },
       }),

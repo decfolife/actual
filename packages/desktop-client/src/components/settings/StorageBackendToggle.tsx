@@ -62,7 +62,7 @@ export function StorageBackendToggle() {
               type: 'error',
               message:
                 result.error === 'budget-in-use'
-                  ? t('Close Actual in your other tabs first, then try again.')
+                  ? t('Close MyYNAB in your other tabs first, then try again.')
                   : t(
                       'Switching back failed. Your budgets stay on the new storage engine.',
                     ),
@@ -97,7 +97,7 @@ export function StorageBackendToggle() {
           <Trans>
             Keeps budget files in the browser's private file system using
             SQLite's own WebAssembly build. Budgets move over when they are next
-            opened. Close Actual in all other tabs before changing this; the app
+            opened. Close MyYNAB in all other tabs before changing this; the app
             reloads.
           </Trans>{' '}
           {backendDescription && (

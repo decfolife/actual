@@ -134,6 +134,16 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 - Buttons (`component-library/src/Button.tsx`): normal/primary/menu buttons
   take `--button-gradient*` from the theme (YNAB gray bevel).
 
+### Name and colors
+
+- The app is called **MyYNAB** (tab title, web manifest, iOS home screen name
+  and the UI text that names the app). Package names, env vars, the data
+  folder and upstream links still say Actual. After merging upstream, look for
+  new UI text that says "Actual" (but not "actual" amounts).
+- The YNAB theme swaps Actual's purple palette for blues (`ynabBluePalette` in
+  `themes/ynab.ts`), and the icons in `desktop-client/public/` are recolored to
+  the same blue (`#0098cb`).
+
 ### Budget screen (`packages/desktop-client/src/components/budget/`)
 
 - Compact dark month cards (`BudgetSummary.tsx`, `ToBudgetAmount.tsx`; the
@@ -321,7 +331,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   month" is that minus the minimums, and editing either sets the other. It is
   saved as the synced pref `debt-payoff-monthly-payment` (unset = just the
   minimums). The strategy is saved as `debt-payoff-strategy`.
-- The monthly schedule ends with each month's interest, a running total of
+- The monthly schedule lists every month with no inner scrolling; the page
+  scrolls and the header row stays on top. It ends with each month's interest, a running total of
   interest and the remaining balance.
 
 ## Future plan

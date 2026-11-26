@@ -1,6 +1,6 @@
 {
-  "name": "Actual",
-  "short_name": "Actual",
+  "name": "MyYNAB",
+  "short_name": "MyYNAB",
   "description": "A local-first personal finance tool",
   "icons": [
     {
@@ -70,20 +70,20 @@
     {
       "src": "/screenshot_wide.png",
       "form_factor": "wide",
-      "label": "Actual Budget Homepage",
+      "label": "MyYNAB Homepage",
       "type": "image/png",
       "sizes": "1280x720"
     },
     {
       "src": "/screenshot_narrow.png",
       "form_factor": "narrow",
-      "label": "Actual Budget Mobile Homepage",
+      "label": "MyYNAB Mobile Homepage",
       "type": "image/png",
       "sizes": "350x600"
     }
   ],
-  "theme_color": "#5c3dbb",
-  "background_color": "#5c3dbb",
+  "theme_color": "#0098cb",
+  "background_color": "#0098cb",
   "display": "standalone",
   "start_url": "./"
 }
