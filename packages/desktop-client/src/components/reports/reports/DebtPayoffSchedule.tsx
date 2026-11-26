@@ -64,6 +64,13 @@ export function DebtPayoffSchedule({
     return null;
   }
 
+  // Interest charged from the first month through each month
+  const interestToDate: number[] = [];
+  plan.months.reduce((sum, m) => {
+    interestToDate.push(sum + m.totalInterest);
+    return sum + m.totalInterest;
+  }, 0);
+
   return (
     <View
       style={{
@@ -113,6 +120,9 @@ export function DebtPayoffSchedule({
               <Trans>Total paid</Trans>
             </th>
             <th style={headStyle}>
+              <Trans>Interest</Trans>
+            </th>
+            <th style={headStyle}>
               <Trans>Total interest</Trans>
             </th>
             <th style={{ ...headStyle, ...lastCellStyle }}>
@@ -121,7 +131,7 @@ export function DebtPayoffSchedule({
           </tr>
         </thead>
         <tbody>
-          {plan.months.map(m => {
+          {plan.months.map((m, i) => {
             let snowball = 0;
             return (
               <tr key={m.month} className={rowClassName}>
@@ -171,6 +181,9 @@ export function DebtPayoffSchedule({
                 </td>
                 <td style={cellStyle}>
                   <PrivacyFilter>{money(m.totalInterest)}</PrivacyFilter>
+                </td>
+                <td style={cellStyle}>
+                  <PrivacyFilter>{money(interestToDate[i])}</PrivacyFilter>
                 </td>
                 <td style={{ ...cellStyle, ...lastCellStyle, fontWeight: 600 }}>
                   <PrivacyFilter>{money(m.totalBalance)}</PrivacyFilter>
