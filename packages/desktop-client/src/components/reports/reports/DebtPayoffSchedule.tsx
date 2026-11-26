@@ -9,6 +9,7 @@ import { css } from '@emotion/css';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
+import { usePrivacyMode } from '#hooks/usePrivacyMode';
 
 type DebtPayoffScheduleProps = {
   debts: Debt[];
@@ -17,6 +18,8 @@ type DebtPayoffScheduleProps = {
   colors: Record<string, string>;
   /** Credit utilization at the end of each month, if any limit is known */
   utilization?: Array<{ month: string; percent: number }>;
+  /** The payments already made in a month: amount paid by debt id */
+  paidMonth: { month: string; amounts: Map<string, number> };
 };
 
 const cellStyle = {
@@ -47,17 +50,20 @@ const headStyle = {
 
 /**
  * Month-by-month payments per debt. A bold, tinted cell is where the extra
- * (snowball) money went; * marks the payment that clears the debt.
+ * (snowball) money went; * marks the payment that clears the debt. A payment
+ * that has been made is struck through.
  */
 export function DebtPayoffSchedule({
   debts,
   plan,
   colors,
   utilization,
+  paidMonth,
 }: DebtPayoffScheduleProps) {
   const { t } = useTranslation();
   const format = useFormat();
   const locale = useLocale();
+  const privacyMode = usePrivacyMode();
   const money = (v: number) => format(v, 'financial');
 
   if (plan.months.length === 0) {
@@ -155,6 +161,17 @@ export function DebtPayoffSchedule({
                   const isTarget = paid > d.minPayment;
                   snowball += Math.max(0, paid - d.minPayment);
                   const clears = (m.balances[d.id] ?? 0) === 0;
+                  const made =
+                    m.month === paidMonth.month
+                      ? paidMonth.amounts.get(d.id)
+                      : undefined;
+                  const notes = [
+                    clears && t('This payment pays off the debt'),
+                    made != null &&
+                      t('Paid {{amount}}', {
+                        amount: privacyMode ? '•••' : money(made),
+                      }),
+                  ].filter(Boolean);
                   return (
                     <td
                       key={d.id}
@@ -164,10 +181,12 @@ export function DebtPayoffSchedule({
                         backgroundColor: isTarget
                           ? theme.noticeBackgroundLight
                           : undefined,
+                        ...(made != null && {
+                          textDecoration: 'line-through',
+                          textDecorationThickness: 2,
+                        }),
                       }}
-                      title={
-                        clears ? t('This payment pays off the debt') : undefined
-                      }
+                      title={notes.length ? notes.join('. ') : undefined}
                     >
                       <PrivacyFilter>
                         {clears ? '*' : ''}

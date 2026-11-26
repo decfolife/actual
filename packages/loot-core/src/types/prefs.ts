@@ -21,6 +21,7 @@ export type SyncedPrefs = Partial<
     | 'budgetType'
     // Total paid toward debts each month, in cents. Unset means just the
     // minimum payments.
+    | 'debt-payoff-first-month'
     | 'debt-payoff-monthly-payment'
     | 'debt-payoff-strategy'
     | 'upcomingScheduledTransactionLength'

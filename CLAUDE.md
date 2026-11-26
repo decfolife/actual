@@ -339,13 +339,17 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   last and excluded debts stay at the bottom. The sort is the local pref
   `ui.debtPayoffSort`, cleared by changing the strategy; the custom order
   arrows are disabled while sorted.
-- An account's name is struck through once this month's payment is in: money
-  into the account this calendar month adds up to the minimum payment, or
-  cleared the debt (`loot-core/src/shared/debt-payments.ts`; any money in
-  counts, starting balances don't). A debt paid off this month stays listed
-  until the month ends.
-- "Monthly interest" shows next month's interest (and, during a promo, the
-  first month after it), in red when the minimum doesn't cover it.
+- The schedule begins the month after the page is first opened (synced pref
+  `debt-payoff-first-month`), and from that month on with the current month.
+  The current month starts from what was owed before its payments (money into
+  the account is added back), so paying doesn't move the plan.
+- A payment in the current month's schedule row is struck through once it's
+  made: money into the account that calendar month adds up to the minimum
+  payment, or cleared the debt (`loot-core/src/shared/debt-payments.ts`; any
+  money in counts, starting balances don't). A debt paid off this month stays
+  listed until the month ends.
+- "Monthly interest" shows the first schedule month's interest (and, during a
+  promo, the first month after it), in red when the minimum doesn't cover it.
 - "Monthly payment" is the total paid to the debts in the plan; "Extra per
   month" is that minus the minimums, and editing either sets the other. It is
   saved as the synced pref `debt-payoff-monthly-payment` (unset = just the

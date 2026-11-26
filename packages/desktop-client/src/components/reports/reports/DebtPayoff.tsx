@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
@@ -60,7 +60,6 @@ import { useDebtTerms } from '#hooks/useDebtTerms';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 import { useLocalPref } from '#hooks/useLocalPref';
-import { usePrivacyMode } from '#hooks/usePrivacyMode';
 import { useQuery } from '#hooks/useQuery';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 
@@ -104,7 +103,6 @@ export function DebtPayoff() {
   const { t } = useTranslation();
   const format = useFormat();
   const locale = useLocale();
-  const privacyMode = usePrivacyMode();
 
   const { data: accounts = [] } = useAccounts();
   const { data: allTerms = [] } = useDebtTerms();
@@ -131,8 +129,23 @@ export function DebtPayoff() {
     [allTerms],
   );
 
-  // Money into any account this month, to mark the debts that have been paid
   const thisMonth = monthUtils.currentMonth();
+  const nextMonth = monthUtils.addMonths(thisMonth, 1);
+  // The plan begins the month after it's first opened, and from that month on
+  // with the current month
+  const [savedFirstMonth, setFirstMonth] = useSyncedPref(
+    'debt-payoff-first-month',
+  );
+  useEffect(() => {
+    if (!savedFirstMonth) {
+      setFirstMonth(nextMonth);
+    }
+  }, [savedFirstMonth, setFirstMonth, nextMonth]);
+  const firstMonth = savedFirstMonth || nextMonth;
+  const startMonth = firstMonth > thisMonth ? firstMonth : thisMonth;
+  const includesThisMonth = startMonth === thisMonth;
+
+  // Money into any account this month, to mark the payments that have been made
   const { data: inflows } = useQuery<{ account: string; amount: number }>(
     () =>
       q('transactions')
@@ -143,37 +156,37 @@ export function DebtPayoff() {
     [thisMonth],
   );
   const paidThisMonth = paidByAccount(inflows ?? []);
-  function isPaid(accountId: string) {
+
+  /** What an account owes today. */
+  const owedNow = (accountId: string) =>
+    Math.max(0, -(balances[accountId] ?? 0));
+  /**
+   * What the plan starts from. Once it includes this month, the payments
+   * already made are added back, since the plan counts them itself.
+   */
+  function openingOwed(accountId: string) {
     const balance = balances[accountId];
-    return (
-      balance != null &&
-      isMonthPaid({
-        paid: paidThisMonth.get(accountId) ?? 0,
-        minPayment: termsByAccount.get(accountId)?.min_payment ?? 0,
-        balance,
-      })
-    );
+    if (balance == null) {
+      return 0;
+    }
+    const paid = includesThisMonth ? (paidThisMonth.get(accountId) ?? 0) : 0;
+    return Math.max(0, paid - balance);
   }
 
-  // Negative balance = money owed.
+  // Negative balance = money owed. A debt paid off this month stays listed
+  // until the month ends.
   const owedAccounts = openAccounts
-    .filter(a => (balances[a.id] ?? 0) < 0)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  // A debt paid off this month stays listed, struck through, until next month
-  const clearedAccounts = openAccounts
     .filter(
       a =>
-        (balances[a.id] ?? -1) >= 0 && termsByAccount.has(a.id) && isPaid(a.id),
+        (balances[a.id] ?? 0) < 0 ||
+        (termsByAccount.has(a.id) && openingOwed(a.id) > 0),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
   // Colors follow the names, so a debt keeps its color in every strategy
   const colors = Object.fromEntries(
-    [...owedAccounts, ...clearedAccounts]
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((a, i) => [a.id, debtColor(i)]),
+    owedAccounts.map((a, i) => [a.id, debtColor(i)]),
   );
 
-  const startMonth = monthUtils.addMonths(monthUtils.currentMonth(), 1);
   const isExcluded = (accountId: string) =>
     termsByAccount.get(accountId)?.excluded ?? false;
 
@@ -182,7 +195,7 @@ export function DebtPayoff() {
     return {
       id: account.id,
       name: account.name,
-      balance: -(balances[account.id] ?? 0),
+      balance: openingOwed(account.id),
       apr: tm?.apr ?? 0,
       minPayment: tm?.min_payment ?? 0,
       order: tm?.sort_order,
@@ -242,7 +255,7 @@ export function DebtPayoff() {
       case 'account':
         return account.name;
       case 'owed':
-        return -(balances[account.id] ?? 0);
+        return owedNow(account.id);
       case 'limit':
         return tm?.credit_limit ?? null;
       case 'used':
@@ -290,7 +303,6 @@ export function DebtPayoff() {
       : list;
   const rows = [
     ...sorted(plannedAccounts),
-    ...sorted(clearedAccounts),
     ...sorted(owedAccounts.filter(a => isExcluded(a.id))),
   ];
   const nextInterest = plan.months.length
@@ -302,7 +314,7 @@ export function DebtPayoff() {
     const tm = termsByAccount.get(a.id);
     return tm?.promo_apr != null && !tm.promo_end;
   });
-  const totalOwed = debts.reduce((sum, d) => sum + d.balance, 0);
+  const totalOwed = debts.reduce((sum, d) => sum + owedNow(d.id), 0);
   const prettyMonth = (m: string | null) =>
     m ? monthUtils.format(m, 'MMMM yyyy', locale) : '—';
 
@@ -338,7 +350,7 @@ export function DebtPayoff() {
   const chartData: DebtPayoffPoint[] = [
     {
       month: t('Now'),
-      ...Object.fromEntries(debts.map(d => [d.id, d.balance])),
+      ...Object.fromEntries(debts.map(d => [d.id, owedNow(d.id)])),
     },
     ...plan.months.map(m => ({
       month: monthUtils.format(m.month, 'MMM yyyy', locale),
@@ -347,6 +359,18 @@ export function DebtPayoff() {
   ];
 
   const money = (v: number) => format(v, 'financial');
+  // This month's payments that are complete, by debt id
+  const madePayments = new Map(
+    debts.flatMap(d => {
+      const paid = paidThisMonth.get(d.id) ?? 0;
+      const isMade = isMonthPaid({
+        paid,
+        minPayment: d.minPayment,
+        balance: balances[d.id] ?? 0,
+      });
+      return isMade ? [[d.id, paid] as const] : [];
+    }),
+  );
   const sortProps = {
     sort,
     onSort: (column: DebtColumn) => setSort(nextSort(sort, column)),
@@ -401,7 +425,7 @@ export function DebtPayoff() {
       }
       padding={20}
     >
-      {owedAccounts.length === 0 && clearedAccounts.length === 0 ? (
+      {owedAccounts.length === 0 ? (
         <Text style={{ color: theme.pageTextSubdued }}>
           <Trans>
             No debts found. Accounts with a negative balance (credit cards,
@@ -695,8 +719,6 @@ export function DebtPayoff() {
             {rows.map(a => {
               const tm = termsByAccount.get(a.id);
               const excluded = isExcluded(a.id);
-              const paid = isPaid(a.id);
-              const cleared = clearedAccounts.includes(a);
               const debt = debts.find(d => d.id === a.id);
               const res = plan.debts.find(r => r.debtId === a.id);
               const i = plannedAccounts.indexOf(a);
@@ -761,32 +783,10 @@ export function DebtPayoff() {
                           : colors[a.id],
                       }}
                     />
-                    <Text
-                      style={{
-                        fontWeight: 500,
-                        ...(paid && {
-                          textDecoration: 'line-through',
-                          textDecorationThickness: 2,
-                        }),
-                      }}
-                      title={
-                        paid
-                          ? t('Paid {{amount}} in {{month}}', {
-                              amount: privacyMode
-                                ? '•••'
-                                : money(paidThisMonth.get(a.id) ?? 0),
-                              month: prettyMonth(thisMonth),
-                            })
-                          : undefined
-                      }
-                    >
-                      {a.name}
-                    </Text>
+                    <Text style={{ fontWeight: 500 }}>{a.name}</Text>
                   </View>
                   <Text style={amountCell}>
-                    <PrivacyFilter>
-                      {money(Math.max(0, -(balances[a.id] ?? 0)))}
-                    </PrivacyFilter>
+                    <PrivacyFilter>{money(owedNow(a.id))}</PrivacyFilter>
                   </Text>
                   <View style={amountFieldCell}>
                     <AmountInput
@@ -915,9 +915,7 @@ export function DebtPayoff() {
                     )}
                   </View>
                   <Text style={dateCell}>
-                    {prettyMonth(
-                      cleared ? thisMonth : (res?.paidOffMonth ?? null),
-                    )}
+                    {prettyMonth(res?.paidOffMonth ?? null)}
                   </Text>
                   <Text style={amountCell}>
                     {res ? (
@@ -935,7 +933,7 @@ export function DebtPayoff() {
                           : undefined
                       }
                     >
-                      {!excluded && !cleared && (
+                      {!excluded && (
                         <>
                           <Button
                             style={fieldStyle}
@@ -1005,12 +1003,13 @@ export function DebtPayoff() {
             </View>
           </View>
 
-          {!plan.neverPaysOff && debts.length > 0 && (
+          {!plan.neverPaysOff && (
             <DebtPayoffSchedule
               debts={debts}
               plan={plan}
               colors={colors}
               utilization={usedNow == null ? undefined : usedByMonth}
+              paidMonth={{ month: thisMonth, amounts: madePayments }}
             />
           )}
 
