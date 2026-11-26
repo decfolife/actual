@@ -170,7 +170,7 @@ export function DebtPayoff() {
                 options={[
                   ['avalanche', t('Avalanche (highest APR first)')],
                   ['snowball', t('Snowball (smallest balance first)')],
-                  ['highest-payment', t('Highest payment first')],
+                  ['highest-payment', t('Highest monthly payment first')],
                   ['custom', t('Custom order')],
                 ]}
               />

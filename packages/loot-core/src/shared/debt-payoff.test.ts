@@ -50,6 +50,16 @@ describe('projectPayoff', () => {
     expect(plan.months[0].balances.card).toBe(100000 + 2000 - 5000);
   });
 
+  it('rounds half a cent of interest up', () => {
+    // 1628500 * 20.4% / 12 = 27684.5
+    const plan = projectPayoff([{ ...card, balance: 1628500, apr: 20.4 }], {
+      strategy: 'snowball',
+      startMonth: start,
+      maxMonths: 1,
+    });
+    expect(plan.months[0].totalInterest).toBe(27685);
+  });
+
   it('never pays more than owed and conserves money', () => {
     const plan = projectPayoff([card, loan, car], {
       strategy: 'avalanche',

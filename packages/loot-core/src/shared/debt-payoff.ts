@@ -75,6 +75,13 @@ function defaultStart(): string {
   );
 }
 
+/** One month of interest in cents, with half cents rounded up. */
+function monthlyInterest(balance: number, apr: number): number {
+  // Work in thousandths of a percent so the numbers stay whole; fractional
+  // APRs would otherwise round some half cents down.
+  return Math.round((balance * Math.round(apr * 1000)) / 1_200_000);
+}
+
 function priorityCompare(
   strategy: DebtStrategy,
   balances: Record<string, number>,
@@ -149,7 +156,7 @@ export function projectPayoff(
     const interest: Record<string, number> = {};
     const paid: Record<string, number> = {};
     for (const d of active) {
-      interest[d.id] = Math.round((balances[d.id] * d.apr) / 100 / 12);
+      interest[d.id] = monthlyInterest(balances[d.id], d.apr);
       balances[d.id] += interest[d.id];
       paid[d.id] = 0;
     }
