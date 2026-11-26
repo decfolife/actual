@@ -34,6 +34,7 @@ import { useAccounts } from '#hooks/useAccounts';
 import { useDebtTerms } from '#hooks/useDebtTerms';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
+import { useSyncedPref } from '#hooks/useSyncedPref';
 
 const cell = {
   padding: '2px 6px',
@@ -63,7 +64,9 @@ export function DebtPayoff() {
   const setOrder = useSetDebtOrderMutation();
 
   const [strategy, setStrategy] = useState<DebtStrategy>('avalanche');
-  const [extra, setExtra] = useState(0);
+  const [savedPayment, setSavedPayment] = useSyncedPref(
+    'debt-payoff-monthly-payment',
+  );
 
   const openAccounts = accounts.filter(a => !a.closed);
   const balances = useAccountBalances(openAccounts.map(a => a.id));
@@ -116,6 +119,17 @@ export function DebtPayoff() {
     ...owedAccounts.filter(a => isExcluded(a.id)),
   ];
 
+  const totalMinPayment = debts.reduce((sum, d) => sum + d.minPayment, 0);
+  // The monthly payment stays the same when minimums change; whatever is left
+  // after them is the extra
+  const payment = savedPayment ? Number(savedPayment) : totalMinPayment;
+  const extra = Math.max(0, payment - totalMinPayment);
+
+  /** Zero, or exactly the minimums, goes back to following the minimums. */
+  function savePayment(next: number) {
+    setSavedPayment(next === 0 || next === totalMinPayment ? '' : String(next));
+  }
+
   const plan = projectPayoff(debts, {
     strategy,
     extraPerMonth: extra,
@@ -140,7 +154,6 @@ export function DebtPayoff() {
     return tm?.promo_apr != null && !tm.promo_end;
   });
   const totalOwed = debts.reduce((sum, d) => sum + d.balance, 0);
-  const totalMinPayment = debts.reduce((sum, d) => sum + d.minPayment, 0);
   const prettyMonth = (m: string | null) =>
     m ? monthUtils.format(m, 'MMMM yyyy', locale) : '—';
 
@@ -226,16 +239,46 @@ export function DebtPayoff() {
             </View>
             <View style={{ gap: 4 }}>
               <Text>
+                <Trans>Monthly payment</Trans>
+              </Text>
+              <AmountInput
+                value={payment}
+                // Leaving the field reports the amount already shown
+                onUpdate={v => {
+                  if (Math.abs(v) !== payment) {
+                    savePayment(Math.abs(v));
+                  }
+                }}
+                zeroSign="+"
+                style={{ width: 120 }}
+              />
+            </View>
+            <View style={{ gap: 4 }}>
+              <Text>
                 <Trans>Extra per month</Trans>
               </Text>
               <AmountInput
                 value={extra}
-                onUpdate={setExtra}
+                onUpdate={v => {
+                  const next = Math.max(0, v);
+                  if (next !== extra) {
+                    savePayment(next === 0 ? 0 : totalMinPayment + next);
+                  }
+                }}
                 zeroSign="+"
                 style={{ width: 120 }}
               />
             </View>
           </View>
+
+          {payment < totalMinPayment && (
+            <Text style={{ color: theme.errorText }}>
+              {t(
+                'The monthly payment is less than the minimum payments ({{amount}}), so the minimums are used.',
+                { amount: money(totalMinPayment) },
+              )}
+            </Text>
+          )}
 
           {missingMin.length > 0 && (
             <Text style={{ color: theme.errorText }}>

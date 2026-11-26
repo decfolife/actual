@@ -317,7 +317,10 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 - Grids, schedule columns and the chart follow the strategy order; each debt
   keeps its color. "Monthly interest" shows next month's interest (and, during
   a promo, the first month after it), in red when the minimum doesn't cover it.
-- Strategy and extra per month are not saved.
+- "Monthly payment" is the total paid to the debts in the plan; "Extra per
+  month" is that minus the minimums, and editing either sets the other. It is
+  saved as the synced pref `debt-payoff-monthly-payment` (unset = just the
+  minimums). The strategy is not saved.
 
 ## Future plan
 

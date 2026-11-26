@@ -19,6 +19,9 @@ export type FeatureFlag =
 export type SyncedPrefs = Partial<
   Record<
     | 'budgetType'
+    // Total paid toward debts each month, in cents. Unset means just the
+    // minimum payments.
+    | 'debt-payoff-monthly-payment'
     | 'upcomingScheduledTransactionLength'
     | 'firstDayOfWeekIdx'
     | 'dateFormat'
