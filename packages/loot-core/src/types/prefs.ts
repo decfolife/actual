@@ -104,6 +104,8 @@ export type LocalPrefs = Partial<{
   'ui.collapsedAccountGroups': Record<string, boolean>;
   // Account register column widths set by dragging, in px by column id
   'ui.transactionColumnWidths': Record<string, number>;
+  // Column the Debt Payoff grid is sorted by; null follows the strategy
+  'ui.debtPayoffSort': { column: string; descending: boolean } | null;
   'sidebar.accountsOpenState': Record<string, boolean>;
   'expand-splits': boolean;
   'budget.collapsed': string[];

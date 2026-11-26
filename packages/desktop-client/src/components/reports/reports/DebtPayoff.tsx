@@ -33,8 +33,18 @@ import {
   DebtPayoffGraph,
 } from '#components/reports/graphs/DebtPayoffGraph';
 import type { DebtPayoffPoint } from '#components/reports/graphs/DebtPayoffGraph';
+import {
+  nextSort,
+  sortRows,
+  toDebtSort,
+} from '#components/reports/reports/debtGridSort';
+import type { DebtColumn } from '#components/reports/reports/debtGridSort';
 import { DebtPayoffSchedule } from '#components/reports/reports/DebtPayoffSchedule';
-import { DueDateInput } from '#components/reports/reports/DueDateInput';
+import { DebtSortHeader } from '#components/reports/reports/DebtSortHeader';
+import {
+  DueDateInput,
+  nextDueDate,
+} from '#components/reports/reports/DueDateInput';
 import { OptionalDateInput } from '#components/reports/reports/OptionalDateInput';
 import { ReportTabs } from '#components/reports/ReportTabs';
 import { AmountInput } from '#components/util/AmountInput';
@@ -44,6 +54,7 @@ import { useAccounts } from '#hooks/useAccounts';
 import { useDebtTerms } from '#hooks/useDebtTerms';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
+import { useLocalPref } from '#hooks/useLocalPref';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 
 const cell = {
@@ -98,6 +109,9 @@ export function DebtPayoff() {
     'debt-payoff-monthly-payment',
   );
 
+  const [savedSort, setSort] = useLocalPref('ui.debtPayoffSort');
+  const sort = toDebtSort(savedSort);
+
   // The date to look up utilization on
   const [checkDate, setCheckDate] = useState<string | null>(null);
 
@@ -137,7 +151,7 @@ export function DebtPayoff() {
     };
   }
 
-  // Rows and columns are listed in the order the strategy pays them
+  // Debts are listed in the order the strategy pays them
   const debts = sortByPriority(
     owedAccounts.filter(a => !isExcluded(a.id)).map(toDebt),
     strategy,
@@ -146,12 +160,6 @@ export function DebtPayoff() {
   const plannedAccounts = debts.flatMap(
     d => owedAccounts.find(a => a.id === d.id) ?? [],
   );
-  // Debts left out of the plan stay listed below it, so they can be put back
-  const rows = [
-    ...plannedAccounts,
-    ...owedAccounts.filter(a => isExcluded(a.id)),
-  ];
-
   const totalMinPayment = debts.reduce((sum, d) => sum + d.minPayment, 0);
   // The monthly payment stays the same when minimums change; whatever is left
   // after them is the extra
@@ -181,18 +189,68 @@ export function DebtPayoff() {
       ? [{ id: a.id, balance: Math.max(0, -(balances[a.id] ?? 0)), limit }]
       : [];
   });
+
+  /** What the grid shows for an account in a column; null when it's blank. */
+  function sortValue(
+    account: (typeof owedAccounts)[number],
+    column: DebtColumn,
+  ): string | number | null {
+    const tm = termsByAccount.get(account.id);
+    const result = plan.debts.find(r => r.debtId === account.id);
+    switch (column) {
+      case 'account':
+        return account.name;
+      case 'owed':
+        return -(balances[account.id] ?? 0);
+      case 'limit':
+        return tm?.credit_limit ?? null;
+      case 'used':
+        return utilization(creditLines.filter(l => l.id === account.id));
+      case 'apr':
+        return tm?.apr ?? 0;
+      case 'promoApr':
+        return tm?.promo_apr ?? (tm?.promo_end ? 0 : null);
+      case 'promoEnd':
+        return tm?.promo_end ?? null;
+      case 'minPayment':
+        return tm?.min_payment ?? 0;
+      case 'dueDate':
+        return tm?.due_day == null
+          ? null
+          : nextDueDate(tm.due_day, monthUtils.currentDay());
+      case 'monthlyInterest':
+        return result && plan.months.length
+          ? interestIn(account.id, plan.months[0])
+          : null;
+      case 'paidOff':
+        return result?.paidOffMonth ?? null;
+      case 'interest':
+        return result?.totalInterest ?? null;
+      default:
+        return column satisfies never;
+    }
+  }
+
   const usedNow = utilization(creditLines);
   const usedByMonth = projectUtilization(creditLines, plan);
-  const totalLimit = rows.reduce(
-    (sum, a) =>
-      sum +
-      (isExcluded(a.id) ? 0 : (termsByAccount.get(a.id)?.credit_limit ?? 0)),
+  const totalLimit = plannedAccounts.reduce(
+    (sum, a) => sum + (termsByAccount.get(a.id)?.credit_limit ?? 0),
     0,
   );
 
   function interestIn(debtId: string, row: (typeof plan.months)[number]) {
     return row.payments.find(p => p.debtId === debtId)?.interest ?? 0;
   }
+
+  // Debts left out of the plan stay listed below it, so they can be put back
+  const sorted = (list: typeof owedAccounts) =>
+    sort
+      ? sortRows(list, a => sortValue(a, sort.column), sort.descending)
+      : list;
+  const rows = [
+    ...sorted(plannedAccounts),
+    ...sorted(owedAccounts.filter(a => isExcluded(a.id))),
+  ];
   const nextInterest = plan.months.length
     ? debts.reduce((sum, d) => sum + interestIn(d.id, plan.months[0]), 0)
     : 0;
@@ -247,6 +305,10 @@ export function DebtPayoff() {
   ];
 
   const money = (v: number) => format(v, 'financial');
+  const sortProps = {
+    sort,
+    onSort: (column: DebtColumn) => setSort(nextSort(sort, column)),
+  };
   const ratingLabels: Record<UtilizationRating, string> = {
     good: t('Good'),
     fair: t('Fair'),
@@ -320,7 +382,11 @@ export function DebtPayoff() {
               </Text>
               <Select<DebtStrategy>
                 value={strategy}
-                onChange={setStrategy}
+                onChange={value => {
+                  setStrategy(value);
+                  // Show the new strategy's order
+                  setSort(null);
+                }}
                 options={[
                   ['avalanche', t('Avalanche (highest APR first)')],
                   ['snowball', t('Snowball (smallest balance first)')],
@@ -518,42 +584,66 @@ export function DebtPayoff() {
                 fontWeight: 600,
               }}
             >
-              <Text style={accountCell}>
+              <DebtSortHeader
+                {...sortProps}
+                column="account"
+                style={accountCell}
+              >
                 <Trans>Account</Trans>
-              </Text>
-              <Text style={amountCell}>
+              </DebtSortHeader>
+              <DebtSortHeader {...sortProps} column="owed" style={amountCell}>
                 <Trans>Owed</Trans>
-              </Text>
-              <Text style={amountFieldCell}>
+              </DebtSortHeader>
+              <DebtSortHeader
+                {...sortProps}
+                column="limit"
+                style={amountFieldCell}
+              >
                 <Trans>Limit</Trans>
-              </Text>
-              <Text style={usedCell}>
+              </DebtSortHeader>
+              <DebtSortHeader {...sortProps} column="used" style={usedCell}>
                 <Trans>Used</Trans>
-              </Text>
-              <Text style={rateCell}>
+              </DebtSortHeader>
+              <DebtSortHeader {...sortProps} column="apr" style={rateCell}>
                 <Trans>APR %</Trans>
-              </Text>
-              <Text style={promoCell}>
+              </DebtSortHeader>
+              <DebtSortHeader
+                {...sortProps}
+                column="promoApr"
+                style={promoCell}
+              >
                 <Trans>Promo %</Trans>
-              </Text>
-              <Text style={dateCell}>
+              </DebtSortHeader>
+              <DebtSortHeader {...sortProps} column="promoEnd" style={dateCell}>
                 <Trans>Promo ends</Trans>
-              </Text>
-              <Text style={amountFieldCell}>
+              </DebtSortHeader>
+              <DebtSortHeader
+                {...sortProps}
+                column="minPayment"
+                style={amountFieldCell}
+              >
                 <Trans>Min payment</Trans>
-              </Text>
-              <Text style={dateCell}>
+              </DebtSortHeader>
+              <DebtSortHeader {...sortProps} column="dueDate" style={dateCell}>
                 <Trans>Due date</Trans>
-              </Text>
-              <Text style={monthlyInterestCell}>
+              </DebtSortHeader>
+              <DebtSortHeader
+                {...sortProps}
+                column="monthlyInterest"
+                style={monthlyInterestCell}
+              >
                 <Trans>Monthly interest</Trans>
-              </Text>
-              <Text style={dateCell}>
+              </DebtSortHeader>
+              <DebtSortHeader {...sortProps} column="paidOff" style={dateCell}>
                 <Trans>Paid off</Trans>
-              </Text>
-              <Text style={amountCell}>
+              </DebtSortHeader>
+              <DebtSortHeader
+                {...sortProps}
+                column="interest"
+                style={amountCell}
+              >
                 <Trans>Interest</Trans>
-              </Text>
+              </DebtSortHeader>
               {strategy === 'custom' && (
                 <Text style={orderCell}>
                   <Trans>Order</Trans>
@@ -773,12 +863,17 @@ export function DebtPayoff() {
                   {strategy === 'custom' && (
                     <View
                       style={{ ...orderCell, flexDirection: 'row', gap: 4 }}
+                      title={
+                        sort
+                          ? t('Clear the column sort to change the order')
+                          : undefined
+                      }
                     >
                       {!excluded && (
                         <>
                           <Button
                             style={fieldStyle}
-                            isDisabled={!tm || i === 0}
+                            isDisabled={!tm || sort != null || i === 0}
                             onPress={() => move(a.id, -1)}
                             aria-label={t('Move up')}
                           >
@@ -786,7 +881,11 @@ export function DebtPayoff() {
                           </Button>
                           <Button
                             style={fieldStyle}
-                            isDisabled={!tm || i === plannedAccounts.length - 1}
+                            isDisabled={
+                              !tm ||
+                              sort != null ||
+                              i === plannedAccounts.length - 1
+                            }
                             onPress={() => move(a.id, 1)}
                             aria-label={t('Move down')}
                           >
