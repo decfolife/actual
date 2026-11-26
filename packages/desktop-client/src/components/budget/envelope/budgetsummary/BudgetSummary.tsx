@@ -22,6 +22,7 @@ import { NotesButton } from '#components/NotesButton';
 import { useLocale } from '#hooks/useLocale';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { useUndo } from '#hooks/useUndo';
+import { useTheme } from '#style';
 
 import { BudgetMonthMenu } from './BudgetMonthMenu';
 import { ToBudget } from './ToBudget';
@@ -41,10 +42,13 @@ export const BudgetSummary = memo(({ month }: BudgetSummaryProps) => {
   const locale = useLocale();
   const {
     currentMonth,
-    summaryCollapsed: collapsed,
+    summaryCollapsed,
     onBudgetAction,
     onToggleSummaryCollapse,
   } = useEnvelopeBudget();
+  // The YNAB theme has one card, the compact one, with nothing to expand
+  const [themeName] = useTheme();
+  const collapsed = themeName === 'ynab' || summaryCollapsed;
 
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef(null);

@@ -133,7 +133,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 
 ### Budget screen (`packages/desktop-client/src/components/budget/`)
 
-- Compact dark month cards (`BudgetSummary.tsx`, `ToBudgetAmount.tsx`),
+- Compact dark month cards (`BudgetSummary.tsx`, `ToBudgetAmount.tsx`; the
+  YNAB theme never shows the tall card or an expand/collapse arrow),
   calendar-year month strip (`MonthPicker.tsx`), totals header boxes and
   dotted teal grid (`envelope/EnvelopeBudgetComponents.tsx`,
   `BudgetTotals.tsx`, `BudgetCategories.tsx`).
