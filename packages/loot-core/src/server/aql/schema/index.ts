@@ -93,6 +93,9 @@ export const schema = {
     min_payment: f('integer'),
     due_day: f('integer'),
     sort_order: f('float'),
+    excluded: f('boolean'),
+    promo_apr: f('float'),
+    promo_end: f('string'),
     tombstone: f('boolean'),
   },
   categories: {

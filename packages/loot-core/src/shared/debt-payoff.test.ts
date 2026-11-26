@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { projectPayoff, sortByPriority } from './debt-payoff';
+import {
+  aprForMonth,
+  firstRegularMonth,
+  projectPayoff,
+  sortByPriority,
+} from './debt-payoff';
 import type { Debt } from './debt-payoff';
 
 const start = '2026-12';
@@ -224,5 +229,66 @@ describe('sortByPriority', () => {
       'avalanche',
     );
     expect(sorted.map(d => d.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('promotional rates', () => {
+  const promoCard: Debt = {
+    ...card,
+    id: 'promo',
+    apr: 30,
+    promo: { apr: 0, endsOn: '2027-02-09' },
+  };
+
+  it('applies only to months the promo lasts through', () => {
+    expect(firstRegularMonth('2027-05-09')).toBe('2027-05');
+    expect(firstRegularMonth('2027-04-30')).toBe('2027-05');
+    expect(firstRegularMonth('2027-12-31')).toBe('2028-01');
+    expect(aprForMonth(promoCard, '2027-01')).toBe(0);
+    expect(aprForMonth(promoCard, '2027-02')).toBe(30);
+    expect(aprForMonth(card, '2027-01')).toBe(24);
+  });
+
+  it('charges the promo rate, then the regular rate', () => {
+    const plan = projectPayoff([promoCard], {
+      strategy: 'avalanche',
+      startMonth: start,
+    });
+    expect(plan.months.slice(0, 3).map(m => m.totalInterest)).toEqual([
+      0, 0,
+      // 90000 * 30% / 12
+      2250,
+    ]);
+  });
+
+  it('avalanche targets the highest rate in effect each month', () => {
+    const plan = projectPayoff([promoCard, car], {
+      strategy: 'avalanche',
+      extraPerMonth: 1000,
+      startMonth: start,
+    });
+    const paid = (i: number, id: string) =>
+      plan.months[i].payments.find(p => p.debtId === id)!.paid;
+    expect(paid(0, 'car')).toBe(11000);
+    expect(paid(2, 'promo')).toBe(6000);
+  });
+
+  it('sorts by the rate in effect in the given month', () => {
+    const ids = (month: string) =>
+      sortByPriority([promoCard, car], 'avalanche', month).map(d => d.id);
+    expect(ids('2026-12')).toEqual(['car', 'promo']);
+    expect(ids('2027-02')).toEqual(['promo', 'car']);
+  });
+
+  it('lists the higher regular APR first when promo rates tie', () => {
+    const sorted = sortByPriority(
+      [
+        { ...promoCard, id: 'low', apr: 18, balance: 1000 },
+        { ...promoCard, id: 'high', apr: 29, balance: 2000 },
+      ],
+      'avalanche',
+      '2026-12',
+    );
+    expect(sorted.map(d => d.id)).toEqual(['high', 'low']);
   });
 });

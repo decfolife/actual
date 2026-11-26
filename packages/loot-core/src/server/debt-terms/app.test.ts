@@ -65,6 +65,54 @@ describe('debt terms app', () => {
     ).rejects.toThrow(/due day/);
   });
 
+  it('saves plan settings and keeps them when they are not passed', async () => {
+    const acct = await addAccount('Visa');
+    const base = { account_id: acct, apr: 20, min_payment: 100, due_day: null };
+    await app.handlers['debt-terms-set'](base);
+    expect((await app.handlers['debt-terms-get']())[0]).toMatchObject({
+      excluded: false,
+      promo_apr: null,
+      promo_end: null,
+    });
+
+    await app.handlers['debt-terms-set']({
+      ...base,
+      excluded: true,
+      promo_apr: 0,
+      promo_end: '2027-05-09',
+    });
+    await app.handlers['debt-terms-set']({ ...base, apr: 21 });
+    expect((await app.handlers['debt-terms-get']())[0]).toMatchObject({
+      apr: 21,
+      excluded: true,
+      promo_apr: 0,
+      promo_end: '2027-05-09',
+    });
+
+    await app.handlers['debt-terms-set']({
+      ...base,
+      excluded: false,
+      promo_apr: null,
+      promo_end: null,
+    });
+    expect((await app.handlers['debt-terms-get']())[0]).toMatchObject({
+      excluded: false,
+      promo_apr: null,
+      promo_end: null,
+    });
+  });
+
+  it('rejects invalid promo values', async () => {
+    const acct = await addAccount('Visa');
+    const base = { account_id: acct, apr: 5, min_payment: 100, due_day: 1 };
+    await expect(
+      app.handlers['debt-terms-set']({ ...base, promo_apr: -1 }),
+    ).rejects.toThrow(/promo APR/);
+    await expect(
+      app.handlers['debt-terms-set']({ ...base, promo_end: '2027-02-30' }),
+    ).rejects.toThrow(/promo end/);
+  });
+
   it('deletes terms', async () => {
     const acct = await addAccount('Visa');
     await app.handlers['debt-terms-set']({

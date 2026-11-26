@@ -2,6 +2,7 @@ import { createApp } from '#server/app';
 import * as db from '#server/db';
 import { mutator } from '#server/mutators';
 import { undoable } from '#server/undo';
+import * as monthUtils from '#shared/months';
 import type { DebtTermsEntity } from '#types/models';
 
 export type DebtTermsHandlers = {
@@ -24,7 +25,15 @@ type DbDebtTerms = {
   min_payment: number | null;
   due_day: number | null;
   sort_order: number | null;
+  excluded: number | null;
+  promo_apr: number | null;
+  promo_end: string | null;
 };
+
+type PlanSettings = Pick<
+  DebtTermsEntity,
+  'excluded' | 'promo_apr' | 'promo_end'
+>;
 
 function toEntity(row: DbDebtTerms): DebtTermsEntity {
   return {
@@ -34,6 +43,9 @@ function toEntity(row: DbDebtTerms): DebtTermsEntity {
     min_payment: row.min_payment ?? 0,
     due_day: row.due_day ?? null,
     sort_order: row.sort_order ?? 0,
+    excluded: row.excluded === 1,
+    promo_apr: row.promo_apr ?? null,
+    promo_end: row.promo_end ?? null,
   };
 }
 
@@ -47,13 +59,26 @@ async function getDebtTerms(): Promise<DebtTermsEntity[]> {
   return rows.map(toEntity);
 }
 
+function isRate(rate: number) {
+  return Number.isFinite(rate) && rate >= 0 && rate <= 1000;
+}
+
 function validate({
   apr,
   min_payment,
   due_day,
-}: Pick<DebtTermsEntity, 'apr' | 'min_payment' | 'due_day'>) {
-  if (!Number.isFinite(apr) || apr < 0 || apr > 1000) {
+  promo_apr,
+  promo_end,
+}: Pick<DebtTermsEntity, 'apr' | 'min_payment' | 'due_day'> &
+  Partial<PlanSettings>) {
+  if (!isRate(apr)) {
     throw new Error('debt-terms: APR must be between 0 and 1000');
+  }
+  if (promo_apr != null && !isRate(promo_apr)) {
+    throw new Error('debt-terms: promo APR must be between 0 and 1000');
+  }
+  if (promo_end != null && !monthUtils.isValidYearMonthDay(promo_end)) {
+    throw new Error('debt-terms: promo end must be a date (YYYY-MM-DD)');
   }
   if (!Number.isInteger(min_payment) || min_payment < 0) {
     throw new Error('debt-terms: minimum payment must be non-negative cents');
@@ -66,12 +91,16 @@ function validate({
   }
 }
 
-/** Create or update the terms for an account (one row per account). */
+/**
+ * Create or update the terms for an account (one row per account). Plan
+ * settings that aren't passed keep their saved values.
+ */
 async function setDebtTerms(
   terms: Pick<
     DebtTermsEntity,
     'account_id' | 'apr' | 'min_payment' | 'due_day'
-  >,
+  > &
+    Partial<PlanSettings>,
 ): Promise<DebtTermsEntity['id']> {
   validate(terms);
 
@@ -83,6 +112,11 @@ async function setDebtTerms(
     apr: terms.apr,
     min_payment: terms.min_payment,
     due_day: terms.due_day,
+    ...(terms.excluded !== undefined && {
+      excluded: terms.excluded ? 1 : 0,
+    }),
+    ...(terms.promo_apr !== undefined && { promo_apr: terms.promo_apr }),
+    ...(terms.promo_end !== undefined && { promo_end: terms.promo_end }),
   };
 
   if (existing) {

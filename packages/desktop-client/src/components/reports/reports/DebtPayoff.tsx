@@ -8,6 +8,7 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import {
+  firstRegularMonth,
   projectPayoff,
   sortByPriority,
 } from '@actual-app/core/shared/debt-payoff';
@@ -15,6 +16,7 @@ import type { Debt, DebtStrategy } from '@actual-app/core/shared/debt-payoff';
 import * as monthUtils from '@actual-app/core/shared/months';
 import type { DebtTermsEntity } from '@actual-app/core/types/models';
 
+import { Checkbox } from '#components/forms';
 import { Page, PageHeader } from '#components/Page';
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import {
@@ -24,6 +26,7 @@ import {
 import type { DebtPayoffPoint } from '#components/reports/graphs/DebtPayoffGraph';
 import { DebtPayoffSchedule } from '#components/reports/reports/DebtPayoffSchedule';
 import { DueDateInput } from '#components/reports/reports/DueDateInput';
+import { PromoEndInput } from '#components/reports/reports/PromoEndInput';
 import { AmountInput } from '#components/util/AmountInput';
 import { useSetDebtOrderMutation, useSetDebtTermsMutation } from '#debt-terms';
 import { useAccountBalances } from '#hooks/useAccountBalances';
@@ -34,12 +37,17 @@ import { useLocale } from '#hooks/useLocale';
 
 const cell = {
   padding: '2px 6px',
-  width: 120,
   flexShrink: 0,
   justifyContent: 'center',
 } as const;
 
-const accountCell = { ...cell, width: 230 } as const;
+// Column widths are tight so that the whole grid fits across the page
+const accountCell = { ...cell, width: 220 } as const;
+const rateCell = { ...cell, width: 70 } as const;
+const amountCell = { ...cell, width: 95 } as const;
+const dateCell = { ...cell, width: 110 } as const;
+const monthlyInterestCell = { ...cell, width: 130 } as const;
+const orderCell = { ...cell, width: 75 } as const;
 
 // Slim fields so that rows stay as short as plain text rows
 const fieldStyle = { padding: '1px 5px' } as const;
@@ -74,26 +82,40 @@ export function DebtPayoff() {
     owedAccounts.map((a, i) => [a.id, debtColor(i)]),
   );
 
+  const startMonth = monthUtils.addMonths(monthUtils.currentMonth(), 1);
+  const isExcluded = (accountId: string) =>
+    termsByAccount.get(accountId)?.excluded ?? false;
+
+  function toDebt(account: (typeof owedAccounts)[number]): Debt {
+    const tm = termsByAccount.get(account.id);
+    return {
+      id: account.id,
+      name: account.name,
+      balance: -(balances[account.id] ?? 0),
+      apr: tm?.apr ?? 0,
+      minPayment: tm?.min_payment ?? 0,
+      order: tm?.sort_order,
+      promo: tm?.promo_end
+        ? { apr: tm.promo_apr ?? 0, endsOn: tm.promo_end }
+        : undefined,
+    };
+  }
+
   // Rows and columns are listed in the order the strategy pays them
-  const debts: Debt[] = sortByPriority(
-    owedAccounts.map(a => {
-      const tm = termsByAccount.get(a.id);
-      return {
-        id: a.id,
-        name: a.name,
-        balance: -(balances[a.id] ?? 0),
-        apr: tm?.apr ?? 0,
-        minPayment: tm?.min_payment ?? 0,
-        order: tm?.sort_order,
-      };
-    }),
+  const debts = sortByPriority(
+    owedAccounts.filter(a => !isExcluded(a.id)).map(toDebt),
     strategy,
+    startMonth,
   );
-  const debtAccounts = debts.flatMap(
+  const plannedAccounts = debts.flatMap(
     d => owedAccounts.find(a => a.id === d.id) ?? [],
   );
+  // Debts left out of the plan stay listed below it, so they can be put back
+  const rows = [
+    ...plannedAccounts,
+    ...owedAccounts.filter(a => isExcluded(a.id)),
+  ];
 
-  const startMonth = monthUtils.addMonths(monthUtils.currentMonth(), 1);
   const plan = projectPayoff(debts, {
     strategy,
     extraPerMonth: extra,
@@ -105,7 +127,18 @@ export function DebtPayoff() {
     startMonth,
   });
 
+  function interestIn(debtId: string, row: (typeof plan.months)[number]) {
+    return row.payments.find(p => p.debtId === debtId)?.interest ?? 0;
+  }
+  const nextInterest = plan.months.length
+    ? debts.reduce((sum, d) => sum + interestIn(d.id, plan.months[0]), 0)
+    : 0;
+
   const missingMin = debts.filter(d => d.minPayment <= 0);
+  const missingPromoEnd = owedAccounts.filter(a => {
+    const tm = termsByAccount.get(a.id);
+    return tm?.promo_apr != null && !tm.promo_end;
+  });
   const totalOwed = debts.reduce((sum, d) => sum + d.balance, 0);
   const totalMinPayment = debts.reduce((sum, d) => sum + d.minPayment, 0);
   const prettyMonth = (m: string | null) =>
@@ -113,7 +146,7 @@ export function DebtPayoff() {
 
   function saveTerms(
     accountId: string,
-    patch: Partial<Pick<DebtTermsEntity, 'apr' | 'min_payment' | 'due_day'>>,
+    patch: Partial<Omit<DebtTermsEntity, 'id' | 'account_id' | 'sort_order'>>,
   ) {
     const current = termsByAccount.get(accountId);
     setTerms.mutate({
@@ -121,12 +154,15 @@ export function DebtPayoff() {
       apr: current?.apr ?? 0,
       min_payment: current?.min_payment ?? 0,
       due_day: current?.due_day ?? null,
+      excluded: current?.excluded ?? false,
+      promo_apr: current?.promo_apr ?? null,
+      promo_end: current?.promo_end ?? null,
       ...patch,
     });
   }
 
   function move(accountId: string, delta: -1 | 1) {
-    const ids = debtAccounts.map(a => a.id);
+    const ids = plannedAccounts.map(a => a.id);
     const i = ids.indexOf(accountId);
     const j = i + delta;
     if (j < 0 || j >= ids.length) {
@@ -156,7 +192,7 @@ export function DebtPayoff() {
 
   return (
     <Page header={<PageHeader title={t('Debt Payoff')} />} padding={20}>
-      {debts.length === 0 ? (
+      {owedAccounts.length === 0 ? (
         <Text style={{ color: theme.pageTextSubdued }}>
           <Trans>
             No debts found. Accounts with a negative balance (credit cards,
@@ -210,6 +246,15 @@ export function DebtPayoff() {
             </Text>
           )}
 
+          {missingPromoEnd.length > 0 && (
+            <Text style={{ color: theme.errorText }}>
+              <Trans>
+                Enter an end date for each promo rate below, otherwise it
+                isn&apos;t used.
+              </Trans>
+            </Text>
+          )}
+
           <View style={{ flexDirection: 'row', gap: 30, flexWrap: 'wrap' }}>
             <Stat
               label={t('Debt-free')}
@@ -226,7 +271,7 @@ export function DebtPayoff() {
             <Stat
               label={t('Months')}
               value={
-                plan.monthsToDebtFree == null
+                plan.monthsToDebtFree == null || debts.length === 0
                   ? '—'
                   : String(plan.monthsToDebtFree)
               }
@@ -265,33 +310,61 @@ export function DebtPayoff() {
               <Text style={accountCell}>
                 <Trans>Account</Trans>
               </Text>
-              <Text style={cell}>
+              <Text style={amountCell}>
                 <Trans>Owed</Trans>
               </Text>
-              <Text style={cell}>
+              <Text style={rateCell}>
                 <Trans>APR %</Trans>
               </Text>
-              <Text style={cell}>
+              <Text style={rateCell}>
+                <Trans>Promo %</Trans>
+              </Text>
+              <Text style={dateCell}>
+                <Trans>Promo ends</Trans>
+              </Text>
+              <Text style={amountCell}>
                 <Trans>Min payment</Trans>
               </Text>
-              <Text style={cell}>
+              <Text style={dateCell}>
                 <Trans>Due date</Trans>
               </Text>
-              <Text style={cell}>
+              <Text style={monthlyInterestCell}>
+                <Trans>Monthly interest</Trans>
+              </Text>
+              <Text style={dateCell}>
                 <Trans>Paid off</Trans>
               </Text>
-              <Text style={cell}>
+              <Text style={amountCell}>
                 <Trans>Interest</Trans>
               </Text>
               {strategy === 'custom' && (
-                <Text style={cell}>
+                <Text style={orderCell}>
                   <Trans>Order</Trans>
                 </Text>
               )}
             </View>
-            {debtAccounts.map((a, i) => {
+            {rows.map(a => {
               const tm = termsByAccount.get(a.id);
+              const excluded = isExcluded(a.id);
+              const debt = debts.find(d => d.id === a.id);
               const res = plan.debts.find(r => r.debtId === a.id);
+              const i = plannedAccounts.indexOf(a);
+
+              // Interest next month and, during a promo, once it has ended
+              const first = plan.months[0];
+              const interest = debt && first ? interestIn(a.id, first) : null;
+              const regularMonth =
+                debt?.promo && firstRegularMonth(debt.promo.endsOn);
+              const regularRow =
+                regularMonth && regularMonth > startMonth
+                  ? plan.months.find(m => m.month >= regularMonth)
+                  : undefined;
+              const laterInterest = regularRow
+                ? interestIn(a.id, regularRow)
+                : null;
+              const isUncovered = (value: number | null) =>
+                value != null && value > 0 && value >= (debt?.minPayment ?? 0);
+
               return (
                 <View
                   key={a.id}
@@ -299,6 +372,7 @@ export function DebtPayoff() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     borderTop: `1px solid ${theme.tableBorder}`,
+                    color: excluded ? theme.tableTextInactive : undefined,
                     ':hover': {
                       backgroundColor: theme.tableRowBackgroundHover,
                     },
@@ -313,35 +387,66 @@ export function DebtPayoff() {
                       gap: 8,
                     }}
                   >
+                    <Checkbox
+                      checked={!excluded}
+                      onChange={e =>
+                        saveTerms(a.id, { excluded: !e.target.checked })
+                      }
+                      aria-label={t('Include {{accountName}} in the plan', {
+                        accountName: a.name,
+                      })}
+                      title={t('Include in the payoff plan')}
+                      style={{ marginRight: 0 }}
+                    />
                     <View
                       style={{
                         width: 12,
                         height: 12,
                         borderRadius: 3,
                         flexShrink: 0,
-                        backgroundColor: colors[a.id],
+                        backgroundColor: excluded
+                          ? 'transparent'
+                          : colors[a.id],
                       }}
                     />
                     <Text style={{ fontWeight: 500 }}>{a.name}</Text>
                   </View>
-                  <Text style={cell}>
+                  <Text style={amountCell}>
                     <PrivacyFilter>
                       {money(-(balances[a.id] ?? 0))}
                     </PrivacyFilter>
                   </Text>
-                  <View style={cell}>
+                  <View style={rateCell}>
                     <TermInput
+                      label={t('APR for {{accountName}}', {
+                        accountName: a.name,
+                      })}
                       value={tm ? String(tm.apr) : ''}
                       placeholder="0"
-                      onUpdate={v => {
-                        const n = parseFloat(v);
-                        saveTerms(a.id, {
-                          apr: Number.isFinite(n) && n >= 0 ? n : 0,
-                        });
-                      }}
+                      onUpdate={v => saveTerms(a.id, { apr: toRate(v) ?? 0 })}
                     />
                   </View>
-                  <View style={cell}>
+                  <View style={rateCell}>
+                    <TermInput
+                      label={t('Promo rate for {{accountName}}', {
+                        accountName: a.name,
+                      })}
+                      value={tm?.promo_apr != null ? String(tm.promo_apr) : ''}
+                      placeholder={tm?.promo_end ? '0' : '—'}
+                      onUpdate={v => saveTerms(a.id, { promo_apr: toRate(v) })}
+                    />
+                  </View>
+                  <View style={dateCell}>
+                    <PromoEndInput
+                      accountName={a.name}
+                      inputStyle={fieldStyle}
+                      promoEnd={tm?.promo_end ?? null}
+                      onUpdate={promoEnd =>
+                        saveTerms(a.id, { promo_end: promoEnd })
+                      }
+                    />
+                  </View>
+                  <View style={amountCell}>
                     <AmountInput
                       value={tm?.min_payment ?? 0}
                       zeroSign="+"
@@ -351,7 +456,7 @@ export function DebtPayoff() {
                       }
                     />
                   </View>
-                  <View style={cell}>
+                  <View style={dateCell}>
                     <DueDateInput
                       accountName={a.name}
                       inputStyle={fieldStyle}
@@ -359,32 +464,86 @@ export function DebtPayoff() {
                       onUpdate={dueDay => saveTerms(a.id, { due_day: dueDay })}
                     />
                   </View>
-                  <Text style={cell}>
+                  <View
+                    style={{
+                      ...monthlyInterestCell,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'flex-start',
+                      gap: 4,
+                    }}
+                  >
+                    {interest == null ? (
+                      <Text>—</Text>
+                    ) : (
+                      <Text
+                        style={
+                          isUncovered(interest)
+                            ? { color: theme.errorText, fontWeight: 700 }
+                            : undefined
+                        }
+                        title={
+                          isUncovered(interest)
+                            ? t("The minimum payment doesn't cover this")
+                            : undefined
+                        }
+                      >
+                        <PrivacyFilter>{money(interest)}</PrivacyFilter>
+                      </Text>
+                    )}
+                    {laterInterest != null && (
+                      <Text
+                        style={
+                          isUncovered(laterInterest)
+                            ? { color: theme.errorText, fontWeight: 700 }
+                            : undefined
+                        }
+                        title={
+                          isUncovered(laterInterest)
+                            ? t(
+                                "After the promo ends, the minimum payment won't cover this",
+                              )
+                            : t('After the promo ends')
+                        }
+                      >
+                        → <PrivacyFilter>{money(laterInterest)}</PrivacyFilter>
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={dateCell}>
                     {prettyMonth(res?.paidOffMonth ?? null)}
                   </Text>
-                  <Text style={cell}>
-                    <PrivacyFilter>
-                      {money(res?.totalInterest ?? 0)}
-                    </PrivacyFilter>
+                  <Text style={amountCell}>
+                    {res ? (
+                      <PrivacyFilter>{money(res.totalInterest)}</PrivacyFilter>
+                    ) : (
+                      '—'
+                    )}
                   </Text>
                   {strategy === 'custom' && (
-                    <View style={{ ...cell, flexDirection: 'row', gap: 4 }}>
-                      <Button
-                        style={fieldStyle}
-                        isDisabled={!tm || i === 0}
-                        onPress={() => move(a.id, -1)}
-                        aria-label={t('Move up')}
-                      >
-                        ▲
-                      </Button>
-                      <Button
-                        style={fieldStyle}
-                        isDisabled={!tm || i === debtAccounts.length - 1}
-                        onPress={() => move(a.id, 1)}
-                        aria-label={t('Move down')}
-                      >
-                        ▼
-                      </Button>
+                    <View
+                      style={{ ...orderCell, flexDirection: 'row', gap: 4 }}
+                    >
+                      {!excluded && (
+                        <>
+                          <Button
+                            style={fieldStyle}
+                            isDisabled={!tm || i === 0}
+                            onPress={() => move(a.id, -1)}
+                            aria-label={t('Move up')}
+                          >
+                            ▲
+                          </Button>
+                          <Button
+                            style={fieldStyle}
+                            isDisabled={!tm || i === plannedAccounts.length - 1}
+                            onPress={() => move(a.id, 1)}
+                            aria-label={t('Move down')}
+                          >
+                            ▼
+                          </Button>
+                        </>
+                      )}
                     </View>
                   )}
                 </View>
@@ -400,21 +559,30 @@ export function DebtPayoff() {
               }}
             >
               <Text style={accountCell}>
-                <Trans>Total</Trans>
+                {rows.length > plannedAccounts.length ? (
+                  <Trans>Total in plan</Trans>
+                ) : (
+                  <Trans>Total</Trans>
+                )}
               </Text>
-              <Text style={cell}>
+              <Text style={amountCell}>
                 <PrivacyFilter>{money(totalOwed)}</PrivacyFilter>
               </Text>
-              <Text style={cell} />
-              <Text style={cell}>
+              <Text style={rateCell} />
+              <Text style={rateCell} />
+              <Text style={dateCell} />
+              <Text style={amountCell}>
                 <PrivacyFilter>{money(totalMinPayment)}</PrivacyFilter>
               </Text>
-              <Text style={cell} />
-              <Text style={cell} />
-              <Text style={cell}>
+              <Text style={dateCell} />
+              <Text style={monthlyInterestCell}>
+                <PrivacyFilter>{money(nextInterest)}</PrivacyFilter>
+              </Text>
+              <Text style={dateCell} />
+              <Text style={amountCell}>
                 <PrivacyFilter>{money(plan.totalInterest)}</PrivacyFilter>
               </Text>
-              {strategy === 'custom' && <Text style={cell} />}
+              {strategy === 'custom' && <Text style={orderCell} />}
             </View>
           </View>
 
@@ -422,7 +590,7 @@ export function DebtPayoff() {
             <DebtPayoffSchedule debts={debts} plan={plan} colors={colors} />
           )}
 
-          {!plan.neverPaysOff && (
+          {!plan.neverPaysOff && debts.length > 0 && (
             <View
               style={{
                 backgroundColor: theme.tableBackground,
@@ -447,12 +615,20 @@ export function DebtPayoff() {
   );
 }
 
+/** A typed interest rate, or null for a blank or invalid one. */
+function toRate(text: string): number | null {
+  const rate = parseFloat(text);
+  return Number.isFinite(rate) && rate >= 0 ? rate : null;
+}
+
 /** Text field that keeps what you type until saved, then follows saved changes. */
 function TermInput({
+  label,
   value,
   placeholder,
   onUpdate,
 }: {
+  label: string;
   value: string;
   placeholder?: string;
   onUpdate: (value: string) => void;
@@ -465,6 +641,7 @@ function TermInput({
   }
   return (
     <Input
+      aria-label={label}
       style={fieldStyle}
       value={text}
       placeholder={placeholder}

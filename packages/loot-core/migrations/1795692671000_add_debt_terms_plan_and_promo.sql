@@ -1,0 +1,7 @@
+BEGIN TRANSACTION;
+
+ALTER TABLE debt_terms ADD COLUMN excluded INTEGER DEFAULT 0;
+ALTER TABLE debt_terms ADD COLUMN promo_apr REAL;
+ALTER TABLE debt_terms ADD COLUMN promo_end TEXT;
+
+COMMIT;

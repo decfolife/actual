@@ -9,4 +9,10 @@ export type DebtTermsEntity = {
   due_day: number | null;
   /** Priority for the custom payoff order; lower is paid first. */
   sort_order: number;
+  /** Left out of the payoff plan. */
+  excluded: boolean;
+  /** Temporary rate until `promo_end`; 0% if the date is set without it. */
+  promo_apr: number | null;
+  /** Last day of the promotional rate, 'YYYY-MM-DD'. */
+  promo_end: string | null;
 };

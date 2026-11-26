@@ -4,10 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { debtTermsQueries } from './queries';
 
-type SetDebtTermsPayload = Pick<
-  DebtTermsEntity,
-  'account_id' | 'apr' | 'min_payment' | 'due_day'
->;
+type SetDebtTermsPayload = Omit<DebtTermsEntity, 'id' | 'sort_order'>;
 
 export function useSetDebtTermsMutation() {
   const queryClient = useQueryClient();

@@ -17,6 +17,8 @@ export type Debt = {
   minPayment: number;
   /** Priority for the 'custom' strategy; lower is paid first. */
   order?: number;
+  /** Temporary rate that replaces `apr` through `endsOn` ('YYYY-MM-DD'). */
+  promo?: { apr: number; endsOn: string };
 };
 
 export type PayoffOptions = {
@@ -75,6 +77,23 @@ function defaultStart(): string {
   );
 }
 
+/**
+ * The first month charged the regular rate. A month gets the promo rate only
+ * if the promo lasts through its last day.
+ */
+export function firstRegularMonth(endsOn: string): string {
+  const [y, m, d] = endsOn.split('-').map(Number);
+  const dayAfter = new Date(Date.UTC(y, m - 1, d + 1));
+  return dayAfter.toISOString().slice(0, 7);
+}
+
+/** The rate a debt is charged in `month` ('YYYY-MM'). */
+export function aprForMonth(debt: Debt, month: string): number {
+  return debt.promo && month < firstRegularMonth(debt.promo.endsOn)
+    ? debt.promo.apr
+    : debt.apr;
+}
+
 /** One month of interest in cents, with half cents rounded up. */
 function monthlyInterest(balance: number, apr: number): number {
   // Work in thousandths of a percent so the numbers stay whole; fractional
@@ -85,15 +104,17 @@ function monthlyInterest(balance: number, apr: number): number {
 function priorityCompare(
   strategy: DebtStrategy,
   balances: Record<string, number>,
+  month: string,
 ) {
   return (a: Debt, b: Debt): number => {
+    const rateDiff = aprForMonth(b, month) - aprForMonth(a, month);
     let diff = 0;
     switch (strategy) {
       case 'snowball':
         diff = balances[a.id] - balances[b.id];
         break;
       case 'avalanche':
-        diff = b.apr - a.apr;
+        diff = rateDiff;
         break;
       case 'highest-payment':
         diff = b.minPayment - a.minPayment;
@@ -106,8 +127,9 @@ function priorityCompare(
       default:
         break;
     }
-    // Ties: higher APR, then smaller balance.
+    // Ties: higher rate now, then higher regular APR, then smaller balance.
     if (diff !== 0) return diff;
+    if (rateDiff !== 0) return rateDiff;
     if (a.apr !== b.apr) return b.apr - a.apr;
     if (balances[a.id] !== balances[b.id]) {
       return balances[a.id] - balances[b.id];
@@ -116,10 +138,17 @@ function priorityCompare(
   };
 }
 
-/** The debts in the order the strategy targets them, at today's balances. */
-export function sortByPriority(debts: Debt[], strategy: DebtStrategy): Debt[] {
+/**
+ * The debts in the order the strategy targets them in `month` (default: the
+ * first projected month), at today's balances.
+ */
+export function sortByPriority(
+  debts: Debt[],
+  strategy: DebtStrategy,
+  month: string = defaultStart(),
+): Debt[] {
   const balances = Object.fromEntries(debts.map(d => [d.id, d.balance]));
-  return [...debts].sort(priorityCompare(strategy, balances));
+  return [...debts].sort(priorityCompare(strategy, balances, month));
 }
 
 /**
@@ -165,7 +194,7 @@ export function projectPayoff(
     const interest: Record<string, number> = {};
     const paid: Record<string, number> = {};
     for (const d of active) {
-      interest[d.id] = monthlyInterest(balances[d.id], d.apr);
+      interest[d.id] = monthlyInterest(balances[d.id], aprForMonth(d, month));
       balances[d.id] += interest[d.id];
       paid[d.id] = 0;
     }
@@ -181,7 +210,9 @@ export function projectPayoff(
     }
 
     // Everything left goes down the priority list.
-    const ordered = [...active].sort(priorityCompare(strategy, balances));
+    const ordered = [...active].sort(
+      priorityCompare(strategy, balances, month),
+    );
     for (const d of ordered) {
       if (pool <= 0) break;
       const pay = Math.min(balances[d.id], pool);

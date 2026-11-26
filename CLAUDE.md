@@ -301,6 +301,21 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   bold "Group:" headings, "Budget Categories" title, taller lists
   (`--autocomplete-list-height`).
 
+### Debt Payoff report (`components/reports/reports/DebtPayoff*.tsx`)
+
+- Lists every open account with a negative balance. Per-account terms live in
+  the synced `debt_terms` table (`loot-core/src/server/debt-terms/`): APR,
+  minimum payment, due day, custom order, "include in plan" (`excluded`) and a
+  promo rate with its end date.
+- The engine (`loot-core/src/shared/debt-payoff.ts`) keeps a constant monthly
+  budget (minimums plus extra) and targets debts by strategy, re-ranked each
+  month. A promo rate applies to months it lasts through the last day of;
+  avalanche ranks by the rate in effect that month.
+- Grids, schedule columns and the chart follow the strategy order; each debt
+  keeps its color. "Monthly interest" shows next month's interest (and, during
+  a promo, the first month after it), in red when the minimum doesn't cover it.
+- Strategy and extra per month are not saved.
+
 ## Future plan
 
 ### YNAB 4 "Spending By Category" report (requested, not started)
