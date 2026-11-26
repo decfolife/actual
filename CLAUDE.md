@@ -336,6 +336,10 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   month" is that minus the minimums, and editing either sets the other. It is
   saved as the synced pref `debt-payoff-monthly-payment` (unset = just the
   minimums). The strategy is saved as `debt-payoff-strategy`.
+- A "Limit" per account (`credit_limit`) gives credit utilization per card and
+  overall (`loot-core/src/shared/credit-utilization.ts`): every open account
+  with a limit counts, including paid-off or excluded ones. The page shows when
+  the plan gets to 30% and 10% (common guidelines; scores aren't predicted).
 - The monthly schedule lists every month with no inner scrolling; the page
   scrolls and the header row stays on top. It ends with each month's interest, a running total of
   interest and the remaining balance.

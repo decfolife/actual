@@ -102,6 +102,21 @@ describe('debt terms app', () => {
     });
   });
 
+  it('saves a credit limit and keeps it when it is not passed', async () => {
+    const acct = await addAccount('Visa');
+    const base = { account_id: acct, apr: 20, min_payment: 100, due_day: null };
+    await app.handlers['debt-terms-set']({ ...base, credit_limit: 500000 });
+    await app.handlers['debt-terms-set']({ ...base, apr: 21 });
+    expect((await app.handlers['debt-terms-get']())[0].credit_limit).toBe(
+      500000,
+    );
+    await app.handlers['debt-terms-set']({ ...base, credit_limit: null });
+    expect((await app.handlers['debt-terms-get']())[0].credit_limit).toBeNull();
+    await expect(
+      app.handlers['debt-terms-set']({ ...base, credit_limit: -1 }),
+    ).rejects.toThrow(/credit limit/);
+  });
+
   it('rejects invalid promo values', async () => {
     const acct = await addAccount('Visa');
     const base = { account_id: acct, apr: 5, min_payment: 100, due_day: 1 };

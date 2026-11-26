@@ -96,6 +96,7 @@ export const schema = {
     excluded: f('boolean'),
     promo_apr: f('float'),
     promo_end: f('string'),
+    credit_limit: f('integer'),
     tombstone: f('boolean'),
   },
   categories: {

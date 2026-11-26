@@ -8,6 +8,14 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import {
+  FAIR_UTILIZATION,
+  GOOD_UTILIZATION,
+  projectUtilization,
+  rateUtilization,
+  utilization,
+} from '@actual-app/core/shared/credit-utilization';
+import type { UtilizationRating } from '@actual-app/core/shared/credit-utilization';
+import {
   firstRegularMonth,
   projectPayoff,
   sortByPriority,
@@ -43,15 +51,27 @@ const cell = {
 } as const;
 
 // Column widths are tight so that the whole grid fits across the page
-const accountCell = { ...cell, width: 220 } as const;
-const rateCell = { ...cell, width: 70 } as const;
-const amountCell = { ...cell, width: 95 } as const;
-const dateCell = { ...cell, width: 110 } as const;
-const monthlyInterestCell = { ...cell, width: 130 } as const;
+const accountCell = { ...cell, width: 205 } as const;
+const rateCell = { ...cell, width: 62 } as const;
+const promoCell = { ...cell, width: 76 } as const;
+const usedCell = { ...cell, width: 54 } as const;
+const amountCell = { ...cell, width: 90 } as const;
+// Wider, for the fields holding amounts
+const amountFieldCell = { ...cell, width: 102 } as const;
+const dateCell = { ...cell, width: 108 } as const;
+const monthlyInterestCell = { ...cell, width: 118 } as const;
 const orderCell = { ...cell, width: 75 } as const;
 
 // Slim fields so that rows stay as short as plain text rows
 const fieldStyle = { padding: '1px 5px' } as const;
+
+const ratingColors: Record<UtilizationRating, string> = {
+  good: theme.noticeTextDark,
+  fair: theme.warningText,
+  high: theme.errorText,
+};
+
+const formatPercent = (percent: number) => `${Math.round(percent)}%`;
 
 const STRATEGIES: DebtStrategy[] = [
   'avalanche',
@@ -149,6 +169,22 @@ export function DebtPayoff() {
     startMonth,
   });
 
+  // Every open account with a limit counts, paid off or left out of the plan
+  const creditLines = openAccounts.flatMap(a => {
+    const limit = termsByAccount.get(a.id)?.credit_limit;
+    return limit
+      ? [{ id: a.id, balance: Math.max(0, -(balances[a.id] ?? 0)), limit }]
+      : [];
+  });
+  const usedNow = utilization(creditLines);
+  const usedByMonth = projectUtilization(creditLines, plan);
+  const totalLimit = rows.reduce(
+    (sum, a) =>
+      sum +
+      (isExcluded(a.id) ? 0 : (termsByAccount.get(a.id)?.credit_limit ?? 0)),
+    0,
+  );
+
   function interestIn(debtId: string, row: (typeof plan.months)[number]) {
     return row.payments.find(p => p.debtId === debtId)?.interest ?? 0;
   }
@@ -178,6 +214,7 @@ export function DebtPayoff() {
       excluded: current?.excluded ?? false,
       promo_apr: current?.promo_apr ?? null,
       promo_end: current?.promo_end ?? null,
+      credit_limit: current?.credit_limit ?? null,
       ...patch,
     });
   }
@@ -205,6 +242,18 @@ export function DebtPayoff() {
   ];
 
   const money = (v: number) => format(v, 'financial');
+  const ratingLabels: Record<UtilizationRating, string> = {
+    good: t('Good'),
+    fair: t('Fair'),
+    high: t('High'),
+  };
+  /** When utilization first gets down to `mark` percent. */
+  function reaches(mark: number) {
+    if (usedNow != null && usedNow <= mark) {
+      return t('Now');
+    }
+    return prettyMonth(usedByMonth.find(u => u.percent <= mark)?.month ?? null);
+  }
   const saved = baseline.totalInterest - plan.totalInterest;
   const monthsSaved =
     baseline.monthsToDebtFree != null && plan.monthsToDebtFree != null
@@ -338,6 +387,40 @@ export function DebtPayoff() {
             )}
           </View>
 
+          {usedNow != null && (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 30, flexWrap: 'wrap' }}>
+                <Stat
+                  label={t('Credit utilization')}
+                  value={t('{{percent}} · {{rating}}', {
+                    percent: formatPercent(usedNow),
+                    rating: ratingLabels[rateUtilization(usedNow)],
+                  })}
+                  color={ratingColors[rateUtilization(usedNow)]}
+                />
+                <Stat
+                  label={t('{{percent}} or less', {
+                    percent: formatPercent(FAIR_UTILIZATION),
+                  })}
+                  value={reaches(FAIR_UTILIZATION)}
+                />
+                <Stat
+                  label={t('{{percent}} or less', {
+                    percent: formatPercent(GOOD_UTILIZATION),
+                  })}
+                  value={reaches(GOOD_UTILIZATION)}
+                />
+              </View>
+              <Text style={{ color: theme.pageTextSubdued }}>
+                <Trans>
+                  Utilization has a large effect on credit scores: above 30%
+                  tends to lower them, and 10% or less is best. These are common
+                  guidelines, and the dates assume no new charges.
+                </Trans>
+              </Text>
+            </View>
+          )}
+
           <View
             style={{
               // Only as wide as its columns
@@ -364,16 +447,22 @@ export function DebtPayoff() {
               <Text style={amountCell}>
                 <Trans>Owed</Trans>
               </Text>
+              <Text style={amountFieldCell}>
+                <Trans>Limit</Trans>
+              </Text>
+              <Text style={usedCell}>
+                <Trans>Used</Trans>
+              </Text>
               <Text style={rateCell}>
                 <Trans>APR %</Trans>
               </Text>
-              <Text style={rateCell}>
+              <Text style={promoCell}>
                 <Trans>Promo %</Trans>
               </Text>
               <Text style={dateCell}>
                 <Trans>Promo ends</Trans>
               </Text>
-              <Text style={amountCell}>
+              <Text style={amountFieldCell}>
                 <Trans>Min payment</Trans>
               </Text>
               <Text style={dateCell}>
@@ -400,6 +489,7 @@ export function DebtPayoff() {
               const debt = debts.find(d => d.id === a.id);
               const res = plan.debts.find(r => r.debtId === a.id);
               const i = plannedAccounts.indexOf(a);
+              const used = utilization(creditLines.filter(l => l.id === a.id));
 
               // Interest next month and, during a promo, once it has ended
               const first = plan.months[0];
@@ -467,6 +557,36 @@ export function DebtPayoff() {
                       {money(-(balances[a.id] ?? 0))}
                     </PrivacyFilter>
                   </Text>
+                  <View style={amountFieldCell}>
+                    <AmountInput
+                      value={tm?.credit_limit ?? 0}
+                      zeroSign="+"
+                      inputStyle={fieldStyle}
+                      // Zero means the account has no limit, like a loan
+                      onUpdate={v => {
+                        const next = Math.max(0, v) || null;
+                        if (next !== (tm?.credit_limit ?? null)) {
+                          saveTerms(a.id, { credit_limit: next });
+                        }
+                      }}
+                    />
+                  </View>
+                  <Text
+                    style={{
+                      ...usedCell,
+                      ...(used != null && {
+                        color: ratingColors[rateUtilization(used)],
+                        fontWeight: 700,
+                      }),
+                    }}
+                    title={
+                      used == null
+                        ? undefined
+                        : ratingLabels[rateUtilization(used)]
+                    }
+                  >
+                    {used == null ? '—' : formatPercent(used)}
+                  </Text>
                   <View style={rateCell}>
                     <TermInput
                       label={t('APR for {{accountName}}', {
@@ -477,7 +597,7 @@ export function DebtPayoff() {
                       onUpdate={v => saveTerms(a.id, { apr: toRate(v) ?? 0 })}
                     />
                   </View>
-                  <View style={rateCell}>
+                  <View style={promoCell}>
                     <TermInput
                       label={t('Promo rate for {{accountName}}', {
                         accountName: a.name,
@@ -497,7 +617,7 @@ export function DebtPayoff() {
                       }
                     />
                   </View>
-                  <View style={amountCell}>
+                  <View style={amountFieldCell}>
                     <AmountInput
                       value={tm?.min_payment ?? 0}
                       zeroSign="+"
@@ -619,10 +739,14 @@ export function DebtPayoff() {
               <Text style={amountCell}>
                 <PrivacyFilter>{money(totalOwed)}</PrivacyFilter>
               </Text>
+              <Text style={amountFieldCell}>
+                <PrivacyFilter>{money(totalLimit)}</PrivacyFilter>
+              </Text>
+              <Text style={usedCell} />
               <Text style={rateCell} />
-              <Text style={rateCell} />
+              <Text style={promoCell} />
               <Text style={dateCell} />
-              <Text style={amountCell}>
+              <Text style={amountFieldCell}>
                 <PrivacyFilter>{money(totalMinPayment)}</PrivacyFilter>
               </Text>
               <Text style={dateCell} />
@@ -638,7 +762,12 @@ export function DebtPayoff() {
           </View>
 
           {!plan.neverPaysOff && (
-            <DebtPayoffSchedule debts={debts} plan={plan} colors={colors} />
+            <DebtPayoffSchedule
+              debts={debts}
+              plan={plan}
+              colors={colors}
+              utilization={usedNow == null ? undefined : usedByMonth}
+            />
           )}
 
           {!plan.neverPaysOff && debts.length > 0 && (
@@ -702,11 +831,19 @@ function TermInput({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({
+  label,
+  value,
+  color = theme.pageText,
+}: {
+  label: string;
+  value: string;
+  color?: string;
+}) {
   return (
     <View>
       <Text style={{ color: theme.pageText, fontWeight: 500 }}>{label}</Text>
-      <Text style={{ fontSize: 22, fontWeight: 700, color: theme.pageText }}>
+      <Text style={{ fontSize: 22, fontWeight: 700, color }}>
         <PrivacyFilter>{value}</PrivacyFilter>
       </Text>
     </View>

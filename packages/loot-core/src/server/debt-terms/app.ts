@@ -28,11 +28,13 @@ type DbDebtTerms = {
   excluded: number | null;
   promo_apr: number | null;
   promo_end: string | null;
+  credit_limit: number | null;
 };
 
+/** Settings that keep their saved values when they aren't passed. */
 type PlanSettings = Pick<
   DebtTermsEntity,
-  'excluded' | 'promo_apr' | 'promo_end'
+  'excluded' | 'promo_apr' | 'promo_end' | 'credit_limit'
 >;
 
 function toEntity(row: DbDebtTerms): DebtTermsEntity {
@@ -46,6 +48,7 @@ function toEntity(row: DbDebtTerms): DebtTermsEntity {
     excluded: row.excluded === 1,
     promo_apr: row.promo_apr ?? null,
     promo_end: row.promo_end ?? null,
+    credit_limit: row.credit_limit ?? null,
   };
 }
 
@@ -69,6 +72,7 @@ function validate({
   due_day,
   promo_apr,
   promo_end,
+  credit_limit,
 }: Pick<DebtTermsEntity, 'apr' | 'min_payment' | 'due_day'> &
   Partial<PlanSettings>) {
   if (!isRate(apr)) {
@@ -79,6 +83,12 @@ function validate({
   }
   if (promo_end != null && !monthUtils.isValidYearMonthDay(promo_end)) {
     throw new Error('debt-terms: promo end must be a date (YYYY-MM-DD)');
+  }
+  if (
+    credit_limit != null &&
+    (!Number.isInteger(credit_limit) || credit_limit < 0)
+  ) {
+    throw new Error('debt-terms: credit limit must be non-negative cents');
   }
   if (!Number.isInteger(min_payment) || min_payment < 0) {
     throw new Error('debt-terms: minimum payment must be non-negative cents');
@@ -117,6 +127,9 @@ async function setDebtTerms(
     }),
     ...(terms.promo_apr !== undefined && { promo_apr: terms.promo_apr }),
     ...(terms.promo_end !== undefined && { promo_end: terms.promo_end }),
+    ...(terms.credit_limit !== undefined && {
+      credit_limit: terms.credit_limit,
+    }),
   };
 
   if (existing) {

@@ -15,6 +15,8 @@ type DebtPayoffScheduleProps = {
   plan: PayoffPlan;
   /** Swatch color by debt id */
   colors: Record<string, string>;
+  /** Credit utilization at the end of each month, if any limit is known */
+  utilization?: Array<{ month: string; percent: number }>;
 };
 
 const cellStyle = {
@@ -51,6 +53,7 @@ export function DebtPayoffSchedule({
   debts,
   plan,
   colors,
+  utilization,
 }: DebtPayoffScheduleProps) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -123,6 +126,11 @@ export function DebtPayoffSchedule({
             <th style={headStyle}>
               <Trans>Remaining</Trans>
             </th>
+            {utilization && (
+              <th style={headStyle}>
+                <Trans>Credit used</Trans>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -183,6 +191,13 @@ export function DebtPayoffSchedule({
                 <td style={{ ...cellStyle, fontWeight: 600 }}>
                   <PrivacyFilter>{money(m.totalBalance)}</PrivacyFilter>
                 </td>
+                {utilization && (
+                  <td style={cellStyle}>
+                    {utilization[i]
+                      ? `${Math.round(utilization[i].percent)}%`
+                      : '-'}
+                  </td>
+                )}
               </tr>
             );
           })}

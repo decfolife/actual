@@ -15,4 +15,6 @@ export type DebtTermsEntity = {
   promo_apr: number | null;
   /** Last day of the promotional rate, 'YYYY-MM-DD'. */
   promo_end: string | null;
+  /** Credit limit in cents, for cards and credit lines. */
+  credit_limit: number | null;
 };

@@ -1,0 +1,5 @@
+BEGIN TRANSACTION;
+
+ALTER TABLE debt_terms ADD COLUMN credit_limit INTEGER;
+
+COMMIT;
