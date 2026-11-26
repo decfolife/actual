@@ -287,6 +287,7 @@ export function DebtPayoff() {
                       flex: 2,
                       flexDirection: 'row',
                       alignItems: 'center',
+                      justifyContent: 'flex-start',
                       gap: 8,
                     }}
                   >
