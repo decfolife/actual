@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { cp, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -29,6 +29,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // default exclude (node_modules) still applies alongside this include.
 const reactCompilerInclude =
   /[\\/]packages[\\/][^\\/]+[\\/]src[\\/].*\.[jt]sx?(?:$|\?)/;
+
+// Artwork that isn't part of the repo: files in `branding-local/` replace the
+// ones of the same name from `public/` in the build.
+const brandingDir = path.resolve(__dirname, 'branding-local');
+
+const localBranding = (): Plugin => {
+  let outDir = '';
+  return {
+    name: 'local-branding',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    // Before the service worker is generated, so that it caches these files
+    async writeBundle() {
+      if (existsSync(brandingDir)) {
+        await cp(brandingDir, outDir, { recursive: true });
+      }
+    },
+  };
+};
 
 const addWatchers = (): Plugin => ({
   name: 'add-watchers',
@@ -425,6 +446,7 @@ export default defineConfig(async ({ mode, command }) => {
             },
           }),
       injectShims(),
+      localBranding(),
       addWatchers(),
       mode === 'desktop' || isVitest ? undefined : lootCoreBackend(),
       mode === 'desktop' ? undefined : pluginsServiceAssets(),

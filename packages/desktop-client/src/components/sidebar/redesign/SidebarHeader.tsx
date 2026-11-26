@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
-import { SvgLogo } from '@actual-app/components/icons/logo';
 import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
@@ -12,6 +11,7 @@ import { View } from '@actual-app/components/view';
 import { css } from '@emotion/css';
 
 import { closeBudget } from '#budgetfiles/budgetfilesSlice';
+import { AppLogo } from '#components/common/AppLogo';
 import { hasMacOSWindowButtons } from '#components/sidebar/SidebarShell';
 import { useDispatch } from '#redux';
 
@@ -66,11 +66,7 @@ export function SidebarHeader({ children }: SidebarHeaderProps) {
           }}
           onPress={() => void dispatch(closeBudget())}
         >
-          <SvgLogo
-            width={28}
-            height={28}
-            style={{ color: theme.sidebarBrand }}
-          />
+          <AppLogo size={28} />
         </Button>
       </Tooltip>
       <View style={{ position: 'relative', minWidth: 0, flex: 1 }}>

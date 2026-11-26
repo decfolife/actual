@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
 import { AnimatedLoading } from '@actual-app/components/icons/AnimatedLoading';
-import { SvgLogo } from '@actual-app/components/icons/logo';
 import { SvgDelete } from '@actual-app/components/icons/v0';
 import { Input } from '@actual-app/components/input';
 import { styles } from '@actual-app/components/styles';
@@ -29,6 +28,7 @@ import { View } from '@actual-app/components/view';
 import { css, keyframes } from '@emotion/css';
 import { AutoTextSize } from 'auto-text-size';
 
+import { AppLogo } from '#components/common/AppLogo';
 import { FeatureErrorFallback } from '#components/FeatureErrorFallback';
 import { useModalState } from '#hooks/useModalState';
 import { useReducedMotion } from '#hooks/useReducedMotion';
@@ -466,11 +466,10 @@ export function ModalHeader({
           }}
         >
           {showLogo && (
-            <SvgLogo
-              aria-label={t('Modal logo')}
-              width={30}
-              height={30}
-              style={{ justifyContent: 'center', alignSelf: 'center' }}
+            <AppLogo
+              alt={t('Modal logo')}
+              size={30}
+              style={{ alignSelf: 'center' }}
             />
           )}
           {title &&

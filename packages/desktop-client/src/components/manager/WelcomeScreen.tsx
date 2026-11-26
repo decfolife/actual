@@ -3,7 +3,6 @@ import { Trans } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
-import { SvgLogo } from '@actual-app/components/icons/logo';
 import { Paragraph } from '@actual-app/components/paragraph';
 import { styles } from '@actual-app/components/styles';
 import { Text } from '@actual-app/components/text';
@@ -12,6 +11,7 @@ import { View } from '@actual-app/components/view';
 import { css, keyframes } from '@emotion/css';
 
 import { createBudget } from '#budgetfiles/budgetfilesSlice';
+import { AppLogo } from '#components/common/AppLogo';
 import { Link } from '#components/common/Link';
 import { useServerURL } from '#components/ServerContext';
 import { useNavigate } from '#hooks/useNavigate';
@@ -71,11 +71,7 @@ export function WelcomeScreen() {
         className={entranceClass(0)}
         style={{ alignItems: 'center', gap: 10, flexShrink: 0 }}
       >
-        <SvgLogo
-          width={45}
-          height={45}
-          style={{ color: theme.pageTextPositive }}
-        />
+        <AppLogo size={45} />
         <Text style={{ ...styles.veryLargeText, textAlign: 'center' }}>
           <Trans>Welcome to MyYNAB</Trans>
         </Text>

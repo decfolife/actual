@@ -143,6 +143,11 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 - The YNAB theme swaps Actual's purple palette for blues (`ynabBluePalette` in
   `themes/ynab.ts`), and the icons in `desktop-client/public/` are recolored to
   the same blue (`#0098cb`).
+- The owner's build uses other icons from
+  `packages/desktop-client/branding-local/` (gitignored, never commit it: the
+  artwork isn't ours to publish). Its files replace the same names in the build;
+  the in-app logo (`common/AppLogo.tsx`) uses those files too. Without the
+  folder the blue icons are used. Copy the folder when moving machines.
 
 ### Budget screen (`packages/desktop-client/src/components/budget/`)
 
