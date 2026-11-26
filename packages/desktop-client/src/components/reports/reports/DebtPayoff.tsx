@@ -20,6 +20,7 @@ import {
 } from '#components/reports/graphs/DebtPayoffGraph';
 import type { DebtPayoffPoint } from '#components/reports/graphs/DebtPayoffGraph';
 import { DebtPayoffSchedule } from '#components/reports/reports/DebtPayoffSchedule';
+import { DueDateInput } from '#components/reports/reports/DueDateInput';
 import { AmountInput } from '#components/util/AmountInput';
 import { useSetDebtOrderMutation, useSetDebtTermsMutation } from '#debt-terms';
 import { useAccountBalances } from '#hooks/useAccountBalances';
@@ -92,6 +93,8 @@ export function DebtPayoff() {
   });
 
   const missingMin = debts.filter(d => d.minPayment <= 0);
+  const totalOwed = debts.reduce((sum, d) => sum + d.balance, 0);
+  const totalMinPayment = debts.reduce((sum, d) => sum + d.minPayment, 0);
   const prettyMonth = (m: string | null) =>
     m ? monthUtils.format(m, 'MMMM yyyy', locale) : '—';
 
@@ -255,7 +258,7 @@ export function DebtPayoff() {
                 <Trans>Min payment</Trans>
               </Text>
               <Text style={cell}>
-                <Trans>Due day</Trans>
+                <Trans>Due date</Trans>
               </Text>
               <Text style={cell}>
                 <Trans>Paid off</Trans>
@@ -329,16 +332,10 @@ export function DebtPayoff() {
                     />
                   </View>
                   <View style={cell}>
-                    <TermInput
-                      value={tm?.due_day != null ? String(tm.due_day) : ''}
-                      placeholder="—"
-                      onUpdate={v => {
-                        const n = parseInt(v, 10);
-                        saveTerms(a.id, {
-                          due_day:
-                            Number.isInteger(n) && n >= 1 && n <= 31 ? n : null,
-                        });
-                      }}
+                    <DueDateInput
+                      accountName={a.name}
+                      dueDay={tm?.due_day ?? null}
+                      onUpdate={dueDay => saveTerms(a.id, { due_day: dueDay })}
                     />
                   </View>
                   <Text style={cell}>
@@ -370,6 +367,32 @@ export function DebtPayoff() {
                 </View>
               );
             })}
+            <View
+              style={{
+                flexDirection: 'row',
+                borderTop: `2px solid ${theme.tableBorder}`,
+                backgroundColor: theme.tableHeaderBackground,
+                color: theme.tableHeaderText,
+                fontWeight: 700,
+              }}
+            >
+              <Text style={{ ...cell, flex: 2 }}>
+                <Trans>Total</Trans>
+              </Text>
+              <Text style={cell}>
+                <PrivacyFilter>{money(totalOwed)}</PrivacyFilter>
+              </Text>
+              <Text style={cell} />
+              <Text style={cell}>
+                <PrivacyFilter>{money(totalMinPayment)}</PrivacyFilter>
+              </Text>
+              <Text style={cell} />
+              <Text style={cell} />
+              <Text style={cell}>
+                <PrivacyFilter>{money(plan.totalInterest)}</PrivacyFilter>
+              </Text>
+              {strategy === 'custom' && <Text style={cell} />}
+            </View>
           </View>
 
           {!plan.neverPaysOff && (
