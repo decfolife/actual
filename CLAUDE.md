@@ -60,8 +60,11 @@ The owner self-hosts this branch; there is no separate hosting.
   sidebar forces it).
 - **Installed apps:** the owner uses it as an installed Chrome app on the Mac
   (localhost:5007) and from the Tailscale address on other devices. After a
-  deploy, clients need a reload (Cmd+Shift+R) for the service worker to pick
-  up the new build. Disable "new version" notices in Settings if they nag.
+  deploy, clients need a reload (Cmd+Shift+R) to pick up the new build. A new
+  version found within two minutes of loading is applied at once and the app
+  reloads itself (`browser-preload.js`). Without that, new code could run with
+  the old cached migration list (`data-file-index.txt`) and fail to save with
+  `invalid-schema`. Disable "new version" notices in Settings if they nag.
 
 ### Deploy a change
 

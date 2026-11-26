@@ -88,6 +88,9 @@ if (navigator.storage?.persist) {
     });
 }
 
+// How long after loading a new version is applied without waiting
+const STARTUP_UPDATE_WINDOW_MS = 2 * 60 * 1000;
+
 let isUpdateReadyForDownload = false;
 let markUpdateReadyForDownload;
 const isUpdateReadyForDownloadPromise = new Promise(resolve => {
@@ -106,8 +109,31 @@ const updateSW =
     ? () => window.location.reload()
     : registerSW({
         immediate: true,
-        onNeedRefresh: markUpdateReadyForDownload,
+        onNeedRefresh: () => {
+          markUpdateReadyForDownload();
+          // This fork shows no update notice, so switch to a new version as
+          // soon as it's found at startup. Left waiting, the old worker can
+          // give new code the old list of database migrations, and saving
+          // anything that needs a new one then fails. Found later, it waits
+          // for the next start rather than reload while the app is in use.
+          if (performance.now() < STARTUP_UPDATE_WINDOW_MS) {
+            void switchToUpdate();
+          }
+        },
       });
+
+async function switchToUpdate() {
+  // A hard-reloaded page has no controlling worker, so nothing would reload it
+  // when the new one takes over
+  const registration = await window.navigator.serviceWorker.getRegistration();
+  const waiting = registration?.waiting;
+  waiting?.addEventListener('statechange', () => {
+    if (waiting.state === 'activated') {
+      window.location.reload();
+    }
+  });
+  await global.Actual.applyAppUpdate();
+}
 
 global.Actual = {
   IS_DEV,
