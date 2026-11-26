@@ -53,6 +53,13 @@ const orderCell = { ...cell, width: 75 } as const;
 // Slim fields so that rows stay as short as plain text rows
 const fieldStyle = { padding: '1px 5px' } as const;
 
+const STRATEGIES: DebtStrategy[] = [
+  'avalanche',
+  'snowball',
+  'highest-payment',
+  'custom',
+];
+
 export function DebtPayoff() {
   const { t } = useTranslation();
   const format = useFormat();
@@ -63,7 +70,8 @@ export function DebtPayoff() {
   const setTerms = useSetDebtTermsMutation();
   const setOrder = useSetDebtOrderMutation();
 
-  const [strategy, setStrategy] = useState<DebtStrategy>('avalanche');
+  const [savedStrategy, setStrategy] = useSyncedPref('debt-payoff-strategy');
+  const strategy = STRATEGIES.find(s => s === savedStrategy) ?? 'avalanche';
   const [savedPayment, setSavedPayment] = useSyncedPref(
     'debt-payoff-monthly-payment',
   );

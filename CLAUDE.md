@@ -320,7 +320,9 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 - "Monthly payment" is the total paid to the debts in the plan; "Extra per
   month" is that minus the minimums, and editing either sets the other. It is
   saved as the synced pref `debt-payoff-monthly-payment` (unset = just the
-  minimums). The strategy is not saved.
+  minimums). The strategy is saved as `debt-payoff-strategy`.
+- The monthly schedule ends with each month's interest, a running total of
+  interest and the remaining balance.
 
 ## Future plan
 
