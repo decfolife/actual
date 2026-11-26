@@ -1,30 +1,29 @@
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import type { CSSProperties } from '@actual-app/components/styles';
 
 import { DateSelect } from '#components/select/DateSelect';
 import { useDateFormat } from '#hooks/useDateFormat';
 
-type PromoEndInputProps = {
-  accountName: string;
+type OptionalDateInputProps = {
+  /** Name read out by screen readers */
+  label: string;
   /** 'YYYY-MM-DD' */
-  promoEnd: string | null;
+  date: string | null;
   inputStyle?: CSSProperties;
-  onUpdate: (promoEnd: string | null) => void;
+  onUpdate: (date: string | null) => void;
 };
 
-/** Date picker for the last day of a promotional rate. */
-export function PromoEndInput({
-  accountName,
-  promoEnd,
+/** Date picker that can be left empty. */
+export function OptionalDateInput({
+  label,
+  date,
   inputStyle,
   onUpdate,
-}: PromoEndInputProps) {
-  const { t } = useTranslation();
+}: OptionalDateInputProps) {
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const [revision, setRevision] = useState(0);
-  const value = promoEnd ?? '';
+  const value = date ?? '';
 
   function save(next: string | null) {
     onUpdate(next);
@@ -40,16 +39,22 @@ export function PromoEndInput({
       inputProps={{
         placeholder: '—',
         style: inputStyle,
-        'aria-label': t('Promo end date for {{accountName}}', { accountName }),
+        'aria-label': label,
+        onFocus: e => {
+          // Typing then replaces the date. Selecting at once would be undone
+          // by the click that gave the field focus.
+          const input = e.target;
+          setTimeout(() => input.select(), 0);
+        },
         onBlur: e => {
-          if (e.target.value === '' && promoEnd != null) {
+          if (e.target.value === '' && date != null) {
             save(null);
           }
         },
       }}
-      onSelect={date => {
-        if (date !== value) {
-          save(date);
+      onSelect={selected => {
+        if (selected !== value) {
+          save(selected);
         }
       }}
     />

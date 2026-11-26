@@ -10,6 +10,7 @@ import { View } from '@actual-app/components/view';
 import {
   FAIR_UTILIZATION,
   GOOD_UTILIZATION,
+  linesOn,
   projectUtilization,
   rateUtilization,
   utilization,
@@ -34,7 +35,7 @@ import {
 import type { DebtPayoffPoint } from '#components/reports/graphs/DebtPayoffGraph';
 import { DebtPayoffSchedule } from '#components/reports/reports/DebtPayoffSchedule';
 import { DueDateInput } from '#components/reports/reports/DueDateInput';
-import { PromoEndInput } from '#components/reports/reports/PromoEndInput';
+import { OptionalDateInput } from '#components/reports/reports/OptionalDateInput';
 import { AmountInput } from '#components/util/AmountInput';
 import { useSetDebtOrderMutation, useSetDebtTermsMutation } from '#debt-terms';
 import { useAccountBalances } from '#hooks/useAccountBalances';
@@ -95,6 +96,9 @@ export function DebtPayoff() {
   const [savedPayment, setSavedPayment] = useSyncedPref(
     'debt-payoff-monthly-payment',
   );
+
+  // The date to look up utilization on
+  const [checkDate, setCheckDate] = useState<string | null>(null);
 
   const openAccounts = accounts.filter(a => !a.closed);
   const balances = useAccountBalances(openAccounts.map(a => a.id));
@@ -254,6 +258,19 @@ export function DebtPayoff() {
     }
     return prettyMonth(usedByMonth.find(u => u.percent <= mark)?.month ?? null);
   }
+  const today = monthUtils.currentDay();
+  const isPastDate = checkDate != null && checkDate < today;
+  const checkLines =
+    checkDate != null && !isPastDate
+      ? linesOn(creditLines, plan, checkDate)
+      : null;
+  const usedOnDate = checkLines && utilization(checkLines);
+  function dateLabel() {
+    const month = checkDate?.slice(0, 7);
+    return month && !isPastDate && month >= startMonth
+      ? t('After {{month}} payments', { month: prettyMonth(month) })
+      : t('On that date');
+  }
   const saved = baseline.totalInterest - plan.totalInterest;
   const monthsSaved =
     baseline.monthsToDebtFree != null && plan.monthsToDebtFree != null
@@ -410,6 +427,48 @@ export function DebtPayoff() {
                   })}
                   value={reaches(GOOD_UTILIZATION)}
                 />
+                <View style={{ gap: 4 }}>
+                  <Text style={{ color: theme.pageText, fontWeight: 500 }}>
+                    <Trans>Check a date</Trans>
+                  </Text>
+                  <View style={{ width: 120 }}>
+                    <OptionalDateInput
+                      label={t('Date to check utilization')}
+                      date={checkDate}
+                      onUpdate={setCheckDate}
+                    />
+                  </View>
+                </View>
+                {checkDate != null && (
+                  <Stat
+                    label={dateLabel()}
+                    value={
+                      usedOnDate == null
+                        ? '—'
+                        : t('{{percent}} · {{rating}}', {
+                            percent: formatPercent(usedOnDate),
+                            rating: ratingLabels[rateUtilization(usedOnDate)],
+                          })
+                    }
+                    color={
+                      usedOnDate == null
+                        ? undefined
+                        : ratingColors[rateUtilization(usedOnDate)]
+                    }
+                    detail={
+                      checkLines
+                        ? t('{{owed}} of {{limit}} used', {
+                            owed: money(
+                              checkLines.reduce((s, l) => s + l.balance, 0),
+                            ),
+                            limit: money(
+                              checkLines.reduce((s, l) => s + l.limit, 0),
+                            ),
+                          })
+                        : t('Pick today or a later date')
+                    }
+                  />
+                )}
               </View>
               <Text style={{ color: theme.pageTextSubdued }}>
                 <Trans>
@@ -608,10 +667,12 @@ export function DebtPayoff() {
                     />
                   </View>
                   <View style={dateCell}>
-                    <PromoEndInput
-                      accountName={a.name}
+                    <OptionalDateInput
+                      label={t('Promo end date for {{accountName}}', {
+                        accountName: a.name,
+                      })}
                       inputStyle={fieldStyle}
-                      promoEnd={tm?.promo_end ?? null}
+                      date={tm?.promo_end ?? null}
                       onUpdate={promoEnd =>
                         saveTerms(a.id, { promo_end: promoEnd })
                       }
@@ -835,10 +896,13 @@ function Stat({
   label,
   value,
   color = theme.pageText,
+  detail,
 }: {
   label: string;
   value: string;
   color?: string;
+  /** Smaller line under the value */
+  detail?: string;
 }) {
   return (
     <View>
@@ -846,6 +910,11 @@ function Stat({
       <Text style={{ fontSize: 22, fontWeight: 700, color }}>
         <PrivacyFilter>{value}</PrivacyFilter>
       </Text>
+      {detail && (
+        <Text style={{ color: theme.pageTextSubdued }}>
+          <PrivacyFilter>{detail}</PrivacyFilter>
+        </Text>
+      )}
     </View>
   );
 }

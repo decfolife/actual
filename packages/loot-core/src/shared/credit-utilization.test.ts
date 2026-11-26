@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  linesOn,
   projectUtilization,
   rateUtilization,
   utilization,
@@ -47,5 +48,27 @@ describe('utilization', () => {
       { month: '2026-12', percent: 30 },
       { month: '2027-01', percent: 10 },
     ]);
+  });
+});
+
+describe('linesOn', () => {
+  const lines = [{ id: 'a', balance: 4000, limit: 8000 }];
+  const plan = projectPayoff(
+    [{ id: 'a', name: 'A', balance: 4000, apr: 0, minPayment: 2000 }],
+    { strategy: 'snowball', startMonth: '2026-12' },
+  );
+  const balanceOn = (date: string) => linesOn(lines, plan, date)[0].balance;
+
+  it("uses today's balance before the plan starts", () => {
+    expect(balanceOn('2026-11-30')).toBe(4000);
+  });
+
+  it("uses the balance after that month's payments", () => {
+    expect(balanceOn('2026-12-01')).toBe(2000);
+    expect(balanceOn('2027-01-15')).toBe(0);
+  });
+
+  it('keeps the last month for later dates', () => {
+    expect(balanceOn('2030-06-01')).toBe(0);
   });
 });

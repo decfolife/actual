@@ -36,6 +36,32 @@ export function utilization(lines: CreditLine[]): number | null {
   return (balance / limit) * 100;
 }
 
+/** The lines with the balances the plan leaves after one of its months. */
+function afterMonth(
+  lines: CreditLine[],
+  row: PayoffPlan['months'][number] | undefined,
+): CreditLine[] {
+  return lines.map(l => ({
+    ...l,
+    balance: row?.balances[l.id] ?? l.balance,
+  }));
+}
+
+/**
+ * Projected balances on a date ('YYYY-MM-DD'): as left by the payments of that
+ * date's month, or of the plan's last month for later dates. Before the plan
+ * starts they are today's.
+ */
+export function linesOn(
+  lines: CreditLine[],
+  plan: PayoffPlan,
+  date: string,
+): CreditLine[] {
+  const month = date.slice(0, 7);
+  const upTo = plan.months.filter(m => m.month <= month);
+  return afterMonth(lines, upTo[upTo.length - 1]);
+}
+
 /**
  * Utilization at the end of each projected month. Lines outside the plan keep
  * today's balance; nothing new is assumed to be charged.
@@ -45,9 +71,7 @@ export function projectUtilization(
   plan: PayoffPlan,
 ): Array<{ month: string; percent: number }> {
   return plan.months.flatMap(m => {
-    const percent = utilization(
-      lines.map(l => ({ ...l, balance: m.balances[l.id] ?? l.balance })),
-    );
+    const percent = utilization(afterMonth(lines, m));
     return percent == null ? [] : [{ month: m.month, percent }];
   });
 }
