@@ -17,12 +17,17 @@ import {
 } from '@actual-app/core/shared/credit-utilization';
 import type { UtilizationRating } from '@actual-app/core/shared/credit-utilization';
 import {
+  isMonthPaid,
+  paidByAccount,
+} from '@actual-app/core/shared/debt-payments';
+import {
   firstRegularMonth,
   projectPayoff,
   sortByPriority,
 } from '@actual-app/core/shared/debt-payoff';
 import type { Debt, DebtStrategy } from '@actual-app/core/shared/debt-payoff';
 import * as monthUtils from '@actual-app/core/shared/months';
+import { q } from '@actual-app/core/shared/query';
 import type { DebtTermsEntity } from '@actual-app/core/types/models';
 
 import { Checkbox } from '#components/forms';
@@ -55,6 +60,8 @@ import { useDebtTerms } from '#hooks/useDebtTerms';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 import { useLocalPref } from '#hooks/useLocalPref';
+import { usePrivacyMode } from '#hooks/usePrivacyMode';
+import { useQuery } from '#hooks/useQuery';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 
 const cell = {
@@ -97,6 +104,7 @@ export function DebtPayoff() {
   const { t } = useTranslation();
   const format = useFormat();
   const locale = useLocale();
+  const privacyMode = usePrivacyMode();
 
   const { data: accounts = [] } = useAccounts();
   const { data: allTerms = [] } = useDebtTerms();
@@ -123,13 +131,46 @@ export function DebtPayoff() {
     [allTerms],
   );
 
+  // Money into any account this month, to mark the debts that have been paid
+  const thisMonth = monthUtils.currentMonth();
+  const { data: inflows } = useQuery<{ account: string; amount: number }>(
+    () =>
+      q('transactions')
+        .filter({ date: { $gte: monthUtils.firstDayOfMonth(thisMonth) } })
+        .filter({ date: { $lte: monthUtils.lastDayOfMonth(thisMonth) } })
+        .filter({ amount: { $gt: 0 }, starting_balance_flag: false })
+        .select(['account', 'amount']),
+    [thisMonth],
+  );
+  const paidThisMonth = paidByAccount(inflows ?? []);
+  function isPaid(accountId: string) {
+    const balance = balances[accountId];
+    return (
+      balance != null &&
+      isMonthPaid({
+        paid: paidThisMonth.get(accountId) ?? 0,
+        minPayment: termsByAccount.get(accountId)?.min_payment ?? 0,
+        balance,
+      })
+    );
+  }
+
   // Negative balance = money owed.
   const owedAccounts = openAccounts
     .filter(a => (balances[a.id] ?? 0) < 0)
     .sort((a, b) => a.name.localeCompare(b.name));
+  // A debt paid off this month stays listed, struck through, until next month
+  const clearedAccounts = openAccounts
+    .filter(
+      a =>
+        (balances[a.id] ?? -1) >= 0 && termsByAccount.has(a.id) && isPaid(a.id),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
   // Colors follow the names, so a debt keeps its color in every strategy
   const colors = Object.fromEntries(
-    owedAccounts.map((a, i) => [a.id, debtColor(i)]),
+    [...owedAccounts, ...clearedAccounts]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((a, i) => [a.id, debtColor(i)]),
   );
 
   const startMonth = monthUtils.addMonths(monthUtils.currentMonth(), 1);
@@ -249,6 +290,7 @@ export function DebtPayoff() {
       : list;
   const rows = [
     ...sorted(plannedAccounts),
+    ...sorted(clearedAccounts),
     ...sorted(owedAccounts.filter(a => isExcluded(a.id))),
   ];
   const nextInterest = plan.months.length
@@ -359,7 +401,7 @@ export function DebtPayoff() {
       }
       padding={20}
     >
-      {owedAccounts.length === 0 ? (
+      {owedAccounts.length === 0 && clearedAccounts.length === 0 ? (
         <Text style={{ color: theme.pageTextSubdued }}>
           <Trans>
             No debts found. Accounts with a negative balance (credit cards,
@@ -653,6 +695,8 @@ export function DebtPayoff() {
             {rows.map(a => {
               const tm = termsByAccount.get(a.id);
               const excluded = isExcluded(a.id);
+              const paid = isPaid(a.id);
+              const cleared = clearedAccounts.includes(a);
               const debt = debts.find(d => d.id === a.id);
               const res = plan.debts.find(r => r.debtId === a.id);
               const i = plannedAccounts.indexOf(a);
@@ -717,11 +761,31 @@ export function DebtPayoff() {
                           : colors[a.id],
                       }}
                     />
-                    <Text style={{ fontWeight: 500 }}>{a.name}</Text>
+                    <Text
+                      style={{
+                        fontWeight: 500,
+                        ...(paid && {
+                          textDecoration: 'line-through',
+                          textDecorationThickness: 2,
+                        }),
+                      }}
+                      title={
+                        paid
+                          ? t('Paid {{amount}} in {{month}}', {
+                              amount: privacyMode
+                                ? '•••'
+                                : money(paidThisMonth.get(a.id) ?? 0),
+                              month: prettyMonth(thisMonth),
+                            })
+                          : undefined
+                      }
+                    >
+                      {a.name}
+                    </Text>
                   </View>
                   <Text style={amountCell}>
                     <PrivacyFilter>
-                      {money(-(balances[a.id] ?? 0))}
+                      {money(Math.max(0, -(balances[a.id] ?? 0)))}
                     </PrivacyFilter>
                   </Text>
                   <View style={amountFieldCell}>
@@ -851,7 +915,9 @@ export function DebtPayoff() {
                     )}
                   </View>
                   <Text style={dateCell}>
-                    {prettyMonth(res?.paidOffMonth ?? null)}
+                    {prettyMonth(
+                      cleared ? thisMonth : (res?.paidOffMonth ?? null),
+                    )}
                   </Text>
                   <Text style={amountCell}>
                     {res ? (
@@ -869,7 +935,7 @@ export function DebtPayoff() {
                           : undefined
                       }
                     >
-                      {!excluded && (
+                      {!excluded && !cleared && (
                         <>
                           <Button
                             style={fieldStyle}
@@ -939,7 +1005,7 @@ export function DebtPayoff() {
             </View>
           </View>
 
-          {!plan.neverPaysOff && (
+          {!plan.neverPaysOff && debts.length > 0 && (
             <DebtPayoffSchedule
               debts={debts}
               plan={plan}
