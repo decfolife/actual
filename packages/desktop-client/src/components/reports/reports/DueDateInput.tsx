@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { CSSProperties } from '@actual-app/components/styles';
 import * as monthUtils from '@actual-app/core/shared/months';
 
 import { DateSelect } from '#components/select/DateSelect';
@@ -28,6 +29,7 @@ export function nextDueDate(dueDay: number, today: string): string {
 type DueDateInputProps = {
   accountName: string;
   dueDay: number | null;
+  inputStyle?: CSSProperties;
   onUpdate: (dueDay: number | null) => void;
 };
 
@@ -38,6 +40,7 @@ type DueDateInputProps = {
 export function DueDateInput({
   accountName,
   dueDay,
+  inputStyle,
   onUpdate,
 }: DueDateInputProps) {
   const { t } = useTranslation();
@@ -59,6 +62,7 @@ export function DueDateInput({
       dateFormat={dateFormat}
       inputProps={{
         placeholder: '—',
+        style: inputStyle,
         'aria-label': t('Due date for {{accountName}}', { accountName }),
         onBlur: e => {
           if (e.target.value === '' && dueDay != null) {

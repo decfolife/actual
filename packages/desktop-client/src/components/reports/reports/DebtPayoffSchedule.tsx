@@ -16,7 +16,7 @@ type DebtPayoffScheduleProps = {
 };
 
 const cellStyle = {
-  padding: '7px 6px',
+  padding: '2px 6px',
   textAlign: 'right',
   whiteSpace: 'nowrap',
   borderBottom: `1px solid ${theme.tableBorder}`,
@@ -53,6 +53,9 @@ export function DebtPayoffSchedule({ debts, plan }: DebtPayoffScheduleProps) {
   return (
     <View
       style={{
+        // Only as wide as the table
+        alignSelf: 'flex-start',
+        maxWidth: '100%',
         backgroundColor: theme.tableBackground,
         border: `1px solid ${theme.tableBorder}`,
         borderRadius: 4,
@@ -62,7 +65,6 @@ export function DebtPayoffSchedule({ debts, plan }: DebtPayoffScheduleProps) {
     >
       <table
         style={{
-          width: '100%',
           borderCollapse: 'separate',
           borderSpacing: 0,
           color: theme.tableText,

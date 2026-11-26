@@ -30,10 +30,16 @@ import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 
 const cell = {
-  padding: '6px 10px',
-  flex: 1,
+  padding: '2px 6px',
+  width: 120,
+  flexShrink: 0,
   justifyContent: 'center',
 } as const;
+
+const accountCell = { ...cell, width: 230 } as const;
+
+// Slim fields so that rows stay as short as plain text rows
+const fieldStyle = { padding: '1px 5px' } as const;
 
 export function DebtPayoff() {
   const { t } = useTranslation();
@@ -231,6 +237,10 @@ export function DebtPayoff() {
 
           <View
             style={{
+              // Only as wide as its columns
+              alignSelf: 'flex-start',
+              maxWidth: '100%',
+              overflowX: 'auto',
               border: `1px solid ${theme.tableBorder}`,
               backgroundColor: theme.tableBackground,
               color: theme.tableText,
@@ -245,7 +255,7 @@ export function DebtPayoff() {
                 fontWeight: 600,
               }}
             >
-              <Text style={{ ...cell, flex: 2 }}>
+              <Text style={accountCell}>
                 <Trans>Account</Trans>
               </Text>
               <Text style={cell}>
@@ -286,8 +296,7 @@ export function DebtPayoff() {
                 >
                   <View
                     style={{
-                      ...cell,
-                      flex: 2,
+                      ...accountCell,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'flex-start',
@@ -326,6 +335,7 @@ export function DebtPayoff() {
                     <AmountInput
                       value={tm?.min_payment ?? 0}
                       zeroSign="+"
+                      inputStyle={fieldStyle}
                       onUpdate={v =>
                         saveTerms(a.id, { min_payment: Math.max(0, v) })
                       }
@@ -334,6 +344,7 @@ export function DebtPayoff() {
                   <View style={cell}>
                     <DueDateInput
                       accountName={a.name}
+                      inputStyle={fieldStyle}
                       dueDay={tm?.due_day ?? null}
                       onUpdate={dueDay => saveTerms(a.id, { due_day: dueDay })}
                     />
@@ -349,6 +360,7 @@ export function DebtPayoff() {
                   {strategy === 'custom' && (
                     <View style={{ ...cell, flexDirection: 'row', gap: 4 }}>
                       <Button
+                        style={fieldStyle}
                         isDisabled={!tm || i === 0}
                         onPress={() => move(a.id, -1)}
                         aria-label={t('Move up')}
@@ -356,6 +368,7 @@ export function DebtPayoff() {
                         ▲
                       </Button>
                       <Button
+                        style={fieldStyle}
                         isDisabled={!tm || i === debtAccounts.length - 1}
                         onPress={() => move(a.id, 1)}
                         aria-label={t('Move down')}
@@ -376,7 +389,7 @@ export function DebtPayoff() {
                 fontWeight: 700,
               }}
             >
-              <Text style={{ ...cell, flex: 2 }}>
+              <Text style={accountCell}>
                 <Trans>Total</Trans>
               </Text>
               <Text style={cell}>
@@ -438,6 +451,7 @@ function TermInput({
   }
   return (
     <Input
+      style={fieldStyle}
       value={text}
       placeholder={placeholder}
       onChangeValue={setText}
