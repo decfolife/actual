@@ -4,6 +4,7 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { Debt, PayoffPlan } from '@actual-app/core/shared/debt-payoff';
 import * as monthUtils from '@actual-app/core/shared/months';
+import { css } from '@emotion/css';
 
 import { PrivacyFilter } from '#components/PrivacyFilter';
 import { useFormat } from '#hooks/useFormat';
@@ -23,6 +24,11 @@ const cellStyle = {
   borderBottom: `1px solid ${theme.tableBorder}`,
   borderRight: `1px solid ${theme.tableBorder}`,
 } as const;
+
+const rowClassName = css({
+  backgroundColor: theme.tableBackground,
+  ':hover': { backgroundColor: theme.tableRowBackgroundHover },
+});
 
 const headStyle = {
   ...cellStyle,
@@ -112,12 +118,7 @@ export function DebtPayoffSchedule({
           {plan.months.map(m => {
             let snowball = 0;
             return (
-              <tr
-                key={m.month}
-                style={{
-                  backgroundColor: theme.tableBackground,
-                }}
-              >
+              <tr key={m.month} className={rowClassName}>
                 <td style={{ ...cellStyle, textAlign: 'center' }}>{m.index}</td>
                 <td style={{ ...cellStyle, textAlign: 'left' }}>
                   {monthUtils.format(m.month, 'MMM yyyy', locale)}

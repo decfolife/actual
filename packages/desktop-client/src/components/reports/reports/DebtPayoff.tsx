@@ -299,6 +299,9 @@ export function DebtPayoff() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     borderTop: `1px solid ${theme.tableBorder}`,
+                    ':hover': {
+                      backgroundColor: theme.tableRowBackgroundHover,
+                    },
                   }}
                 >
                   <View
