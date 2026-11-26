@@ -152,6 +152,12 @@ describe('getSidebarMenuItemPath', () => {
     expect(getSidebarMenuItemPath('budget', true)).toBe('/budget');
   });
 
+  it('opens Debt Payoff from the reports entry', () => {
+    expect(getSidebarMenuItemPath('reports', true)).toBe(
+      '/reports/debt-payoff',
+    );
+  });
+
   it('keeps settings sections under /settings when they are not in the sidebar', () => {
     expect(getSidebarMenuItemPath('payees', false)).toBe('/settings/payees');
     expect(getSidebarMenuItemPath('schedules', false)).toBe(

@@ -30,7 +30,10 @@ function renderSettings(sidebarMenuItems: unknown[]) {
       <MemoryRouter initialEntries={['/settings/general']}>
         <Routes>
           <Route path="/settings/general" element={<SidebarSettings />} />
-          <Route path="/reports" element={<div>Reports page</div>} />
+          <Route
+            path="/reports/debt-payoff"
+            element={<div>Debt Payoff page</div>}
+          />
         </Routes>
       </MemoryRouter>
     </TestProviders>,
@@ -43,19 +46,21 @@ describe('SidebarSettings', () => {
     vi.mocked(useIsTestEnv).mockReturnValue(false);
   });
 
-  it('opens a hidden reports page from its row', async () => {
+  it('opens a hidden Debt Payoff page from its row', async () => {
     renderSettings([{ id: 'reports', hidden: true }]);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open Reports' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open Debt Payoff' }),
+    );
 
-    expect(screen.getByText('Reports page')).toBeInTheDocument();
+    expect(screen.getByText('Debt Payoff page')).toBeInTheDocument();
   });
 
-  it('has no open button while reports is in the sidebar', () => {
+  it('has no open button while Debt Payoff is in the sidebar', () => {
     renderSettings([{ id: 'reports', hidden: false }]);
 
     expect(
-      screen.queryByRole('button', { name: 'Open Reports' }),
+      screen.queryByRole('button', { name: 'Open Debt Payoff' }),
     ).not.toBeInTheDocument();
   });
 });

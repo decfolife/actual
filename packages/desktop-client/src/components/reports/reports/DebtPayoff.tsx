@@ -36,6 +36,7 @@ import type { DebtPayoffPoint } from '#components/reports/graphs/DebtPayoffGraph
 import { DebtPayoffSchedule } from '#components/reports/reports/DebtPayoffSchedule';
 import { DueDateInput } from '#components/reports/reports/DueDateInput';
 import { OptionalDateInput } from '#components/reports/reports/OptionalDateInput';
+import { ReportTabs } from '#components/reports/ReportTabs';
 import { AmountInput } from '#components/util/AmountInput';
 import { useSetDebtOrderMutation, useSetDebtTermsMutation } from '#debt-terms';
 import { useAccountBalances } from '#hooks/useAccountBalances';
@@ -278,7 +279,24 @@ export function DebtPayoff() {
       : 0;
 
   return (
-    <Page header={<PageHeader title={t('Debt Payoff')} />} padding={20}>
+    <Page
+      header={
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+            marginRight: 20,
+          }}
+        >
+          <PageHeader title={t('Debt Payoff')} />
+          <ReportTabs current="/reports/debt-payoff" />
+        </View>
+      }
+      padding={20}
+    >
       {owedAccounts.length === 0 ? (
         <Text style={{ color: theme.pageTextSubdued }}>
           <Trans>

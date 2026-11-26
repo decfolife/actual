@@ -58,6 +58,11 @@ export function getSidebarMenuItemPath(
   id: SidebarMenuItemId,
   isInSidebar: boolean,
 ): string {
+  // This fork's `reports` entry opens Debt Payoff, which links to the other
+  // reports. The id stays so saved sidebar settings still apply.
+  if (id === 'reports') {
+    return '/reports/debt-payoff';
+  }
   return isSettingsSection(id) && !isInSidebar ? `/settings/${id}` : `/${id}`;
 }
 

@@ -230,6 +230,10 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 
 ### Sidebar (`components/sidebar/`)
 
+- The `reports` menu entry is shown as **Debt Payoff** and opens
+  `/reports/debt-payoff`; that page has tabs at the top right for the other
+  reports (`reports/ReportTabs.tsx`).
+
 - Nav box (Budget/Reports/All Accounts), collapsible account group boxes
   (`Accounts.tsx`, pref `ui.collapsedAccountGroups`), less-used items moved to
   the bottom, which scrolls with the accounts on short screens.
