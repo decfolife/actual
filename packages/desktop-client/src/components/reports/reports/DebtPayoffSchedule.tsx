@@ -30,6 +30,9 @@ const rowClassName = css({
   ':hover': { backgroundColor: theme.tableRowBackgroundHover },
 });
 
+// Room for a scrollbar that overlaps the right edge
+const lastCellStyle = { paddingRight: 18 } as const;
+
 const headStyle = {
   ...cellStyle,
   position: 'sticky',
@@ -110,6 +113,9 @@ export function DebtPayoffSchedule({
               <Trans>Total paid</Trans>
             </th>
             <th style={headStyle}>
+              <Trans>Total interest</Trans>
+            </th>
+            <th style={{ ...headStyle, ...lastCellStyle }}>
               <Trans>Remaining</Trans>
             </th>
           </tr>
@@ -163,7 +169,10 @@ export function DebtPayoffSchedule({
                 <td style={cellStyle}>
                   <PrivacyFilter>{money(m.totalPaid)}</PrivacyFilter>
                 </td>
-                <td style={{ ...cellStyle, fontWeight: 600 }}>
+                <td style={cellStyle}>
+                  <PrivacyFilter>{money(m.totalInterest)}</PrivacyFilter>
+                </td>
+                <td style={{ ...cellStyle, ...lastCellStyle, fontWeight: 600 }}>
                   <PrivacyFilter>{money(m.totalBalance)}</PrivacyFilter>
                 </td>
               </tr>

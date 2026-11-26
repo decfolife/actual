@@ -1,6 +1,7 @@
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { theme } from '@actual-app/components/theme';
+import { css } from '@emotion/css';
 import {
   Area,
   AreaChart,
@@ -45,8 +46,80 @@ type DebtPayoffGraphProps = {
   data: DebtPayoffPoint[];
 };
 
-export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
+function Swatch({ color }: { color: string }) {
+  return (
+    <span
+      style={{
+        display: 'inline-block',
+        width: 10,
+        height: 10,
+        borderRadius: 2,
+        marginRight: 6,
+        flexShrink: 0,
+        backgroundColor: color,
+      }}
+    />
+  );
+}
+
+/** What each debt still owes in the hovered month. */
+function BalancesTooltip({
+  point,
+  series,
+}: {
+  point: DebtPayoffPoint;
+  series: DebtPayoffSeries[];
+}) {
   const { t } = useTranslation();
+  const format = useFormat();
+  const privacyMode = usePrivacyMode();
+  const money = (v: number) => (privacyMode ? '•••' : format(v, 'financial'));
+
+  const owed = series.filter(s => Number(point[s.id]) > 0);
+  const total = owed.reduce((sum, s) => sum + Number(point[s.id]), 0);
+  const rowStyle = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 20,
+    lineHeight: 1.5,
+  } as const;
+
+  return (
+    <div
+      className={css({
+        pointerEvents: 'none',
+        borderRadius: 4,
+        boxShadow: '0 1px 6px rgba(0, 0, 0, .20)',
+        backgroundColor: theme.menuBackground,
+        color: theme.menuItemText,
+        fontSize: 13,
+        padding: 10,
+      })}
+    >
+      <div style={{ fontWeight: 700, marginBottom: 4 }}>
+        {t('Month: {{month}}', { month: point.month })}
+      </div>
+      {owed.map(s => (
+        <div key={s.id} style={rowStyle}>
+          <span style={{ display: 'flex', alignItems: 'center' }}>
+            <Swatch color={s.color} />
+            {s.name}
+          </span>
+          <span>{money(Number(point[s.id]))}</span>
+        </div>
+      ))}
+      <div style={{ ...rowStyle, fontWeight: 700, marginTop: 4 }}>
+        <span>
+          <Trans>Total</Trans>
+        </span>
+        <span>{money(total)}</span>
+      </div>
+    </div>
+  );
+}
+
+export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
   const format = useFormat();
   const privacyMode = usePrivacyMode();
   const animationProps = useRechartsAnimation();
@@ -75,17 +148,45 @@ export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
             tickLine={{ stroke: theme.tableText }}
             width={80}
           />
+          {/* The default legend and popout are colored like the area
+              outlines, which match the background */}
           <Legend
             verticalAlign="bottom"
-            wrapperStyle={{ color: theme.tableText, fontSize: 13 }}
+            content={() => (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  columnGap: 16,
+                  color: theme.tableText,
+                  fontSize: 13,
+                }}
+              >
+                {series.map(s => (
+                  <span
+                    key={s.id}
+                    style={{ display: 'flex', alignItems: 'center' }}
+                  >
+                    <Swatch color={s.color} />
+                    {s.name}
+                  </span>
+                ))}
+              </div>
+            )}
           />
           <Tooltip
             isAnimationActive={false}
-            formatter={(value, name) => [
-              privacyMode ? '•••' : format(Number(value), 'financial'),
-              String(name),
-            ]}
-            labelFormatter={label => t('Month: {{month}}', { month: label })}
+            // Above the legend when the list is taller than the chart
+            wrapperStyle={{ zIndex: 1000 }}
+            content={({ active, payload }) =>
+              active && payload?.length ? (
+                <BalancesTooltip
+                  point={payload[0].payload as DebtPayoffPoint}
+                  series={series}
+                />
+              ) : null
+            }
           />
           {series.map(s => (
             <Area
