@@ -78,13 +78,6 @@ function About() {
           }
         />
       )}
-      <SettingsRow
-        title={t('Updates')}
-        description={t(
-          'This fork never checks for new versions or shows notifications about them.',
-        )}
-        control={null}
-      />
     </SettingsGroup>
   );
 }
