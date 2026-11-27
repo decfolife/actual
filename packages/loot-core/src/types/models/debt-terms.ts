@@ -17,4 +17,9 @@ export type DebtTermsEntity = {
   promo_end: string | null;
   /** Credit limit in cents, for cards and credit lines. */
   credit_limit: number | null;
+  /**
+   * Budget category the payments are budgeted in. Null matches one by the
+   * account's name; '' is none.
+   */
+  category_id: string | null;
 };

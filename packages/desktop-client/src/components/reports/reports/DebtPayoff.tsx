@@ -7,6 +7,7 @@ import { Select } from '@actual-app/components/select';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
+import { send } from '@actual-app/core/platform/client/connection';
 import {
   FAIR_UTILIZATION,
   GOOD_UTILIZATION,
@@ -16,6 +17,10 @@ import {
   utilization,
 } from '@actual-app/core/shared/credit-utilization';
 import type { UtilizationRating } from '@actual-app/core/shared/credit-utilization';
+import {
+  paymentBudgets,
+  paymentCategory,
+} from '@actual-app/core/shared/debt-budget';
 import {
   isMonthPaid,
   paidByAccount,
@@ -30,6 +35,8 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
 import type { DebtTermsEntity } from '@actual-app/core/types/models';
 
+import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocomplete';
+import { isImportedHiddenGroup } from '#components/budget/HiddenCategoriesRow';
 import { Checkbox } from '#components/forms';
 import { Page, PageHeader } from '#components/Page';
 import { PrivacyFilter } from '#components/PrivacyFilter';
@@ -56,12 +63,15 @@ import { AmountInput } from '#components/util/AmountInput';
 import { useSetDebtOrderMutation, useSetDebtTermsMutation } from '#debt-terms';
 import { useAccountBalances } from '#hooks/useAccountBalances';
 import { useAccounts } from '#hooks/useAccounts';
+import { useCategories } from '#hooks/useCategories';
 import { useDebtTerms } from '#hooks/useDebtTerms';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 import { useLocalPref } from '#hooks/useLocalPref';
 import { useQuery } from '#hooks/useQuery';
 import { useSyncedPref } from '#hooks/useSyncedPref';
+import { addNotification } from '#notifications/notificationsSlice';
+import { useDispatch } from '#redux';
 
 const cell = {
   padding: '2px 6px',
@@ -71,6 +81,7 @@ const cell = {
 
 // Column widths are tight so that the whole grid fits across the page
 const accountCell = { ...cell, width: 205 } as const;
+const categoryCell = { ...cell, width: 150 } as const;
 const rateCell = { ...cell, width: 62 } as const;
 const promoCell = { ...cell, width: 76 } as const;
 const usedCell = { ...cell, width: 54 } as const;
@@ -103,8 +114,11 @@ export function DebtPayoff() {
   const { t } = useTranslation();
   const format = useFormat();
   const locale = useLocale();
+  const dispatch = useDispatch();
 
   const { data: accounts = [] } = useAccounts();
+  const { data: { grouped: categoryGroups } = { grouped: [] } } =
+    useCategories();
   const { data: allTerms = [] } = useDebtTerms();
   const setTerms = useSetDebtTermsMutation();
   const setOrder = useSetDebtOrderMutation();
@@ -244,6 +258,28 @@ export function DebtPayoff() {
       : [];
   });
 
+  // Categories that payments can be budgeted in
+  const paymentGroups = categoryGroups
+    .filter(g => !g.is_income && !g.hidden && !isImportedHiddenGroup(g))
+    .map(g => ({
+      ...g,
+      categories: (g.categories ?? []).filter(c => !c.hidden),
+    }));
+  const categories = paymentGroups.flatMap(g => g.categories);
+  const categoryByAccount = new Map(
+    owedAccounts.map(a => [
+      a.id,
+      paymentCategory(
+        a.name,
+        termsByAccount.get(a.id)?.category_id,
+        categories,
+      ),
+    ]),
+  );
+
+  const linkedCategory = (accountId: string) =>
+    categories.find(c => c.id === categoryByAccount.get(accountId));
+
   /** What the grid shows for an account in a column; null when it's blank. */
   function sortValue(
     account: (typeof owedAccounts)[number],
@@ -254,6 +290,8 @@ export function DebtPayoff() {
     switch (column) {
       case 'account':
         return account.name;
+      case 'category':
+        return linkedCategory(account.id)?.name ?? null;
       case 'owed':
         return owedNow(account.id);
       case 'limit':
@@ -332,8 +370,40 @@ export function DebtPayoff() {
       promo_apr: current?.promo_apr ?? null,
       promo_end: current?.promo_end ?? null,
       credit_limit: current?.credit_limit ?? null,
+      category_id: current?.category_id ?? null,
       ...patch,
     });
+  }
+
+  /** Set the month's budgeted amounts to what the schedule pays that month. */
+  async function updateBudget(row: (typeof plan.months)[number]) {
+    const { amounts, unlinked } = paymentBudgets(
+      row.payments,
+      categoryByAccount,
+    );
+    const month = prettyMonth(row.month);
+    const missing = debts
+      .filter(d => unlinked.includes(d.id))
+      .map(d => d.name)
+      .join(', ');
+    if (amounts.length > 0) {
+      await send('budget/set-amounts', { month: row.month, amounts });
+    }
+    const updated =
+      amounts.length > 0 ? t('{{month}} budget updated.', { month }) : '';
+    const skipped = missing
+      ? t('Not budgeted, no budget category chosen: {{names}}.', {
+          names: missing,
+        })
+      : '';
+    dispatch(
+      addNotification({
+        notification: {
+          type: missing ? 'warning' : 'message',
+          message: [updated, skipped].filter(Boolean).join(' '),
+        },
+      }),
+    );
   }
 
   function move(accountId: string, delta: -1 | 1) {
@@ -657,6 +727,13 @@ export function DebtPayoff() {
               >
                 <Trans>Account</Trans>
               </DebtSortHeader>
+              <DebtSortHeader
+                {...sortProps}
+                column="category"
+                style={categoryCell}
+              >
+                <Trans>Budget category</Trans>
+              </DebtSortHeader>
               <DebtSortHeader {...sortProps} column="owed" style={amountCell}>
                 <Trans>Owed</Trans>
               </DebtSortHeader>
@@ -723,6 +800,7 @@ export function DebtPayoff() {
               const res = plan.debts.find(r => r.debtId === a.id);
               const i = plannedAccounts.indexOf(a);
               const used = utilization(creditLines.filter(l => l.id === a.id));
+              const category = linkedCategory(a.id);
 
               // Interest next month and, during a promo, once it has ended
               const first = plan.months[0];
@@ -784,6 +862,28 @@ export function DebtPayoff() {
                       }}
                     />
                     <Text style={{ fontWeight: 500 }}>{a.name}</Text>
+                  </View>
+                  <View style={categoryCell}>
+                    <CategoryAutocomplete
+                      // The field's text is only set when it's created
+                      key={`${category?.id}:${category?.name}`}
+                      categoryGroups={paymentGroups}
+                      value={category?.id ?? null}
+                      showBalances={false}
+                      inputProps={{
+                        'aria-label': t('Budget category for {{accountName}}', {
+                          accountName: a.name,
+                        }),
+                        placeholder: t('None'),
+                        style: fieldStyle,
+                      }}
+                      onSelect={(id: string | null) => {
+                        // Leaving the field reports the category already shown
+                        if ((id ?? null) !== (category?.id ?? null)) {
+                          saveTerms(a.id, { category_id: id ?? '' });
+                        }
+                      }}
+                    />
                   </View>
                   <Text style={amountCell}>
                     <PrivacyFilter>{money(owedNow(a.id))}</PrivacyFilter>
@@ -978,6 +1078,7 @@ export function DebtPayoff() {
                   <Trans>Total</Trans>
                 )}
               </Text>
+              <Text style={categoryCell} />
               <Text style={amountCell}>
                 <PrivacyFilter>{money(totalOwed)}</PrivacyFilter>
               </Text>
@@ -1010,6 +1111,7 @@ export function DebtPayoff() {
               colors={colors}
               utilization={usedNow == null ? undefined : usedByMonth}
               paidMonth={{ month: thisMonth, amounts: madePayments }}
+              onUpdateBudget={row => void updateBudget(row)}
             />
           )}
 

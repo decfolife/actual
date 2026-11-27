@@ -327,8 +327,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 
 - Lists every open account with a negative balance. Per-account terms live in
   the synced `debt_terms` table (`loot-core/src/server/debt-terms/`): APR,
-  minimum payment, due day, custom order, "include in plan" (`excluded`) and a
-  promo rate with its end date.
+  minimum payment, due day, custom order, "include in plan" (`excluded`), a
+  promo rate with its end date, credit limit and budget category.
 - The engine (`loot-core/src/shared/debt-payoff.ts`) keeps a constant monthly
   budget (minimums plus extra) and targets debts by strategy, re-ranked each
   month. A promo rate applies to months it lasts through the last day of;
@@ -348,6 +348,13 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   payment, or cleared the debt (`loot-core/src/shared/debt-payments.ts`; any
   money in counts, starting balances don't). A debt paid off this month stays
   listed until the month ends.
+- Right-clicking a schedule row offers "Update Month Payments", which sets
+  that month's budgeted amount of each debt's category to the row's payment
+  (one undo step, `budget/set-amounts`). Debts sharing a category are added
+  up; a debt with no payment that month is left alone. The "Budget category"
+  column links them (`debt_terms.category_id`; unset matches a category named
+  like the account, `''` is none; `loot-core/src/shared/debt-budget.ts`). Touch
+  devices without a right-click (iOS) can't open the menu.
 - "Monthly interest" shows the first schedule month's interest (and, during a
   promo, the first month after it), in red when the minimum doesn't cover it.
 - "Monthly payment" is the total paid to the debts in the plan; "Extra per

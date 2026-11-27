@@ -7,6 +7,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { css } from '@emotion/css';
 
 import { PrivacyFilter } from '#components/PrivacyFilter';
+import { DebtScheduleRow } from '#components/reports/reports/DebtScheduleRow';
 import { useFormat } from '#hooks/useFormat';
 import { useLocale } from '#hooks/useLocale';
 import { usePrivacyMode } from '#hooks/usePrivacyMode';
@@ -20,6 +21,8 @@ type DebtPayoffScheduleProps = {
   utilization?: Array<{ month: string; percent: number }>;
   /** The payments already made in a month: amount paid by debt id */
   paidMonth: { month: string; amounts: Map<string, number> };
+  /** Budget a month's payments */
+  onUpdateBudget: (month: PayoffPlan['months'][number]) => void;
 };
 
 const cellStyle = {
@@ -51,7 +54,7 @@ const headStyle = {
 /**
  * Month-by-month payments per debt. A bold, tinted cell is where the extra
  * (snowball) money went; * marks the payment that clears the debt. A payment
- * that has been made is struck through.
+ * that has been made is struck through. Right-click a row to budget it.
  */
 export function DebtPayoffSchedule({
   debts,
@@ -59,6 +62,7 @@ export function DebtPayoffSchedule({
   colors,
   utilization,
   paidMonth,
+  onUpdateBudget,
 }: DebtPayoffScheduleProps) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -143,7 +147,11 @@ export function DebtPayoffSchedule({
           {plan.months.map((m, i) => {
             let snowball = 0;
             return (
-              <tr key={m.month} className={rowClassName}>
+              <DebtScheduleRow
+                key={m.month}
+                className={rowClassName}
+                onUpdateBudget={() => onUpdateBudget(m)}
+              >
                 <td style={{ ...cellStyle, textAlign: 'center' }}>{m.index}</td>
                 <td style={{ ...cellStyle, textAlign: 'left' }}>
                   {monthUtils.format(m.month, 'MMM yyyy', locale)}
@@ -217,7 +225,7 @@ export function DebtPayoffSchedule({
                       : '-'}
                   </td>
                 )}
-              </tr>
+              </DebtScheduleRow>
             );
           })}
         </tbody>

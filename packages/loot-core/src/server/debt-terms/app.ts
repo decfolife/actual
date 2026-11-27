@@ -29,12 +29,13 @@ type DbDebtTerms = {
   promo_apr: number | null;
   promo_end: string | null;
   credit_limit: number | null;
+  category_id: string | null;
 };
 
 /** Settings that keep their saved values when they aren't passed. */
 type PlanSettings = Pick<
   DebtTermsEntity,
-  'excluded' | 'promo_apr' | 'promo_end' | 'credit_limit'
+  'excluded' | 'promo_apr' | 'promo_end' | 'credit_limit' | 'category_id'
 >;
 
 function toEntity(row: DbDebtTerms): DebtTermsEntity {
@@ -49,6 +50,7 @@ function toEntity(row: DbDebtTerms): DebtTermsEntity {
     promo_apr: row.promo_apr ?? null,
     promo_end: row.promo_end ?? null,
     credit_limit: row.credit_limit ?? null,
+    category_id: row.category_id ?? null,
   };
 }
 
@@ -129,6 +131,9 @@ async function setDebtTerms(
     ...(terms.promo_end !== undefined && { promo_end: terms.promo_end }),
     ...(terms.credit_limit !== undefined && {
       credit_limit: terms.credit_limit,
+    }),
+    ...(terms.category_id !== undefined && {
+      category_id: terms.category_id,
     }),
   };
 

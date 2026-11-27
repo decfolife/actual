@@ -1,5 +1,6 @@
 const DEBT_COLUMNS = [
   'account',
+  'category',
   'owed',
   'limit',
   'used',

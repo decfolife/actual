@@ -156,6 +156,21 @@ export function setBudget({
   });
 }
 
+/** Set several categories' budgeted amounts in a month, as one change. */
+export async function setBudgetAmounts({
+  month,
+  amounts,
+}: {
+  month: string;
+  amounts: Array<{ category: CategoryEntity['id']; amount: number }>;
+}): Promise<void> {
+  await batchMessages(async () => {
+    for (const { category, amount } of amounts) {
+      await setBudget({ category, month, amount });
+    }
+  });
+}
+
 export function setGoal({ month, category, goal, long_goal }): Promise<void> {
   const table = getBudgetTable();
   const existing = db.firstSync<

@@ -1,0 +1,5 @@
+BEGIN TRANSACTION;
+
+ALTER TABLE debt_terms ADD COLUMN category_id TEXT;
+
+COMMIT;

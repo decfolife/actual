@@ -117,6 +117,19 @@ describe('debt terms app', () => {
     ).rejects.toThrow(/credit limit/);
   });
 
+  it('saves a budget category and keeps it when it is not passed', async () => {
+    const acct = await addAccount('Visa');
+    const base = { account_id: acct, apr: 20, min_payment: 100, due_day: null };
+    await app.handlers['debt-terms-set'](base);
+    expect((await app.handlers['debt-terms-get']())[0].category_id).toBeNull();
+    await app.handlers['debt-terms-set']({ ...base, category_id: 'cat' });
+    await app.handlers['debt-terms-set']({ ...base, apr: 21 });
+    expect((await app.handlers['debt-terms-get']())[0].category_id).toBe('cat');
+    // None chosen, which is kept apart from never chosen
+    await app.handlers['debt-terms-set']({ ...base, category_id: '' });
+    expect((await app.handlers['debt-terms-get']())[0].category_id).toBe('');
+  });
+
   it('rejects invalid promo values', async () => {
     const acct = await addAccount('Visa');
     const base = { account_id: acct, apr: 5, min_payment: 100, due_day: 1 };
