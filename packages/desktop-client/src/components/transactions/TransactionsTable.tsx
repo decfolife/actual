@@ -157,6 +157,7 @@ import {
   isFutureTransaction,
 } from '#util/schedule-actions';
 
+import { canHaveCategory, getLastPayeeCategory } from './payeeCategory';
 import {
   isTransactionTableColumnAvailableInChildRows,
   isTransactionTableColumnDisplayOnly,
@@ -166,6 +167,7 @@ import {
 import type { TransactionTableColumnId } from './table/columns';
 import {
   deserializeTransaction,
+  isFieldClearedByUser,
   isLastChild,
   makeTemporaryTransactions,
   selectAscDesc,
@@ -2554,6 +2556,7 @@ const Transaction = memo(function Transaction({
                   categoryGroups={categoryGroups}
                   value={categoryId ?? null}
                   focused
+                  showNewValue={isTemporaryId(transaction.id)}
                   clearOnBlur={false}
                   showSplitOption={
                     !isChild && !isParent && allowSplitTransaction
@@ -4217,6 +4220,9 @@ export const TransactionTable = forwardRef(
     const clearedFields = useRef(
       new Map<TransactionEntity['id'], Set<string>>(),
     );
+    // The category the new transaction's payee filled in, which another
+    // payee may replace; a category the user picked is left alone
+    const autofilledCategory = useRef<CategoryEntity['id'] | null>(null);
 
     latestState.current = {
       newTransactions: newTransactions ?? [],
@@ -4229,10 +4235,13 @@ export const TransactionTable = forwardRef(
     if (prevIsAdding !== props.isAdding) {
       if (!prevIsAdding && props.isAdding) {
         clearedFields.current.clear();
+        autofilledCategory.current = null;
         setNewTransactions(
           makeTemporaryTransactions(
             props.currentAccountId,
             props.currentCategoryId,
+            null,
+            isYnabRegister,
           ),
         );
       }
@@ -4260,11 +4269,13 @@ export const TransactionTable = forwardRef(
           const lastDate =
             transactions.length > 0 ? transactions[0].date : null;
           clearedFields.current.clear();
+          autofilledCategory.current = null;
           setNewTransactions(
             makeTemporaryTransactions(
               props.currentAccountId,
               props.currentCategoryId,
               lastDate,
+              isYnabRegister,
             ),
           );
           newNavigator.onEdit('temp', 'date');
@@ -4313,10 +4324,13 @@ export const TransactionTable = forwardRef(
               );
               // Reset form like onAddTemporary does
               clearedFields.current.clear();
+              autofilledCategory.current = null;
               setNewTransactions(
                 makeTemporaryTransactions(
                   props.currentAccountId,
                   props.currentCategoryId,
+                  null,
+                  isYnabRegister,
                 ),
               );
               newNavigator.onEdit('temp', 'date');
@@ -4617,6 +4631,7 @@ export const TransactionTable = forwardRef(
       onSplit: onSplitProp,
     } = props;
 
+    const { accounts, payees } = props;
     const onSave = useCallback(
       async (
         transaction: TransactionEntity,
@@ -4630,6 +4645,23 @@ export const TransactionTable = forwardRef(
           : transaction;
 
         if (isTemporaryId(transaction.id)) {
+          // YNAB 4: picking a payee fills in the category last used for it
+          const fillsCategory =
+            isYnabRegister &&
+            updatedFieldName === 'payee' &&
+            !transaction.is_parent &&
+            !transaction.is_child &&
+            !isFieldClearedByUser(
+              clearedFields.current,
+              transaction.id,
+              'category',
+            ) &&
+            (!transaction.category ||
+              transaction.category === autofilledCategory.current);
+          if (fillsCategory) {
+            groupedTransaction = { ...groupedTransaction, category: undefined };
+          }
+
           if (onApplyRulesProp) {
             // Remember fields the user explicitly emptied so later rule runs
             // (triggered by edits to other fields) can't re-fill them either.
@@ -4650,6 +4682,22 @@ export const TransactionTable = forwardRef(
             );
           }
 
+          if (fillsCategory) {
+            const { payee } = groupedTransaction;
+            const lastCategory =
+              payee && canHaveCategory(groupedTransaction, accounts, payees)
+                ? await getLastPayeeCategory(payee)
+                : null;
+            // A rule that splits the transaction sets its own categories
+            if (lastCategory && !groupedTransaction.is_parent) {
+              groupedTransaction = {
+                ...groupedTransaction,
+                category: lastCategory,
+              };
+            }
+            autofilledCategory.current = groupedTransaction.category ?? null;
+          }
+
           const newTrans = latestState.current.newTransactions;
           // Future refactor: we shouldn't need to iterate through the entire
           // transaction list to ungroup, just the new transactions.
@@ -4662,7 +4710,14 @@ export const TransactionTable = forwardRef(
           onSaveProp(groupedTransaction);
         }
       },
-      [latestState, onSaveProp, onApplyRulesProp],
+      [
+        latestState,
+        onSaveProp,
+        onApplyRulesProp,
+        isYnabRegister,
+        accounts,
+        payees,
+      ],
     );
 
     const onDelete = useCallback(
@@ -4940,11 +4995,22 @@ export const TransactionTable = forwardRef(
     const onCloseAddTransactionProp = props.onCloseAddTransaction;
     const onCloseAddTransaction = useCallback(() => {
       clearedFields.current.clear();
+      autofilledCategory.current = null;
       setNewTransactions(
-        makeTemporaryTransactions(currentAccountId, currentCategoryId),
+        makeTemporaryTransactions(
+          currentAccountId,
+          currentCategoryId,
+          null,
+          isYnabRegister,
+        ),
       );
       onCloseAddTransactionProp();
-    }, [currentAccountId, currentCategoryId, onCloseAddTransactionProp]);
+    }, [
+      currentAccountId,
+      currentCategoryId,
+      isYnabRegister,
+      onCloseAddTransactionProp,
+    ]);
 
     const onToggleSplit = useCallback(
       (id: TransactionEntity['id']) =>

@@ -1,4 +1,4 @@
-import { createContext, useState } from 'react';
+import { createContext, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -13,6 +13,7 @@ import type {
 } from '@actual-app/core/types/models';
 import { v4 as uuidv4 } from 'uuid';
 
+import { getLastPayeeCategory } from '#components/transactions/payeeCategory';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
@@ -95,7 +96,12 @@ export function TouchTransactionEntry({
   );
   const [date, setDate] = useState(existing?.date ?? monthUtils.currentDay());
   const [notes, setNotes] = useState(existing?.notes ?? '');
-  const [cleared, setCleared] = useState(existing?.cleared ?? false);
+  // YNAB 4: a transaction typed in by hand starts out cleared
+  const [cleared, setCleared] = useState(
+    existing ? (existing.cleared ?? false) : true,
+  );
+  // Once picked here, a category isn't replaced by the payee's last one
+  const isCategoryPicked = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const payee = payees.find(p => p.id === payeeId);
@@ -122,13 +128,25 @@ export function TouchTransactionEntry({
     setCents(value => (value >= 100_000_000_00 ? value : value * 10 + digit));
   }
 
+  // YNAB 4: picking a payee fills in the category last used for it
+  async function selectPayee(id: string | null) {
+    setPayeeId(id);
+    if (existing) {
+      return;
+    }
+    const lastCategory = id ? await getLastPayeeCategory(id) : null;
+    if (!isCategoryPicked.current) {
+      setCategoryId(lastCategory);
+    }
+  }
+
   function pickPayee() {
     dispatch(
       pushModal({
         modal: {
           name: 'payee-autocomplete',
           options: {
-            onSelect: id => setPayeeId(id),
+            onSelect: id => void selectPayee(id),
             showTransfersFirst: kind === 'transfer',
           },
         },
@@ -143,7 +161,10 @@ export function TouchTransactionEntry({
           name: 'category-autocomplete',
           options: {
             month: monthUtils.monthFromDate(date),
-            onSelect: id => setCategoryId(id),
+            onSelect: id => {
+              isCategoryPicked.current = true;
+              setCategoryId(id);
+            },
           },
         },
       }),
@@ -173,7 +194,8 @@ export function TouchTransactionEntry({
       date,
       amount: isIncome ? cents : -cents,
       payee: payeeId,
-      category: needsCategory ? categoryId : null,
+      category:
+        needsCategory && !selectedAccount?.offbudget ? categoryId : null,
       notes: notes || null,
       cleared,
     } as TransactionEntity;

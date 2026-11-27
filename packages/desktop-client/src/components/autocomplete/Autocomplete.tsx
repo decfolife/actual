@@ -49,6 +49,11 @@ type CommonAutocompleteProps<T extends AutocompleteItem> = {
   closeOnBlur?: boolean;
   closeOnSelect?: boolean;
   updateOnValueChange?: boolean;
+  /**
+   * Show a value that changes while the box is open, such as a category a
+   * payee fills in, unless something has been typed
+   */
+  showNewValue?: boolean;
   onClose?: () => void;
 };
 
@@ -243,12 +248,20 @@ function SingleAutocomplete<T extends AutocompleteItem>({
   closeOnBlur = true,
   closeOnSelect = !clearOnSelect,
   updateOnValueChange = false,
+  showNewValue = false,
   onClose,
   value: initialValue,
 }: SingleAutocompleteProps<T>) {
   const [selectedItem, setSelectedItem] = useState(() =>
     findItem(strict, suggestions, initialValue),
   );
+  const [value, setValue] = useState(
+    selectedItem ? getItemName(selectedItem) : '',
+  );
+  const [isChanged, setIsChanged] = useState(false);
+  const [originalItem, setOriginalItem] = useState(selectedItem);
+  // How many times a new value arrived from outside while the box was open
+  const [filledCount, setFilledCount] = useState(0);
   const [prevSelectionInputs, setPrevSelectionInputs] = useState({
     initialValue,
     suggestions,
@@ -260,13 +273,18 @@ function SingleAutocomplete<T extends AutocompleteItem>({
     prevSelectionInputs.strict !== strict
   ) {
     setPrevSelectionInputs({ initialValue, suggestions, strict });
-    setSelectedItem(findItem(strict, suggestions, initialValue));
+    const item = findItem(strict, suggestions, initialValue);
+    setSelectedItem(item);
+    if (
+      showNewValue &&
+      !isChanged &&
+      prevSelectionInputs.initialValue !== initialValue
+    ) {
+      setValue(item ? getItemName(item) : '');
+      setOriginalItem(item);
+      setFilledCount(count => count + 1);
+    }
   }
-  const [value, setValue] = useState(
-    selectedItem ? getItemName(selectedItem) : '',
-  );
-  const [isChanged, setIsChanged] = useState(false);
-  const [originalItem, setOriginalItem] = useState(selectedItem);
   const filteredSuggestions = useMemo(
     () => filterSuggestions(suggestions, value),
     [filterSuggestions, suggestions, value],
@@ -351,6 +369,14 @@ function SingleAutocomplete<T extends AutocompleteItem>({
   const filtered = isChanged ? filteredSuggestions || suggestions : suggestions;
   const inputRef = useRef(null);
   useProperFocus(inputRef, focused);
+
+  // Selected, so that typing replaces it
+  useEffect(() => {
+    const input = inputRef.current;
+    if (filledCount > 0 && input && input === document.activeElement) {
+      input.select();
+    }
+  }, [filledCount]);
 
   return (
     <Downshift

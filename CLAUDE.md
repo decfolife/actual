@@ -281,6 +281,11 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   - editing shows an orange outline and a striped Done/Cancel bar (Cancel
     restores the transaction as it was); new transactions get Save and add
     another / Save / Cancel.
+  - a new transaction starts cleared, and picking its payee fills in the
+    category of that payee's most recent transaction
+    (`transactions/payeeCategory.ts`). It wins over payee rules, and a
+    category the user picked is left alone. The touch entry screen does the
+    same. The other side of a new transfer stays uncleared.
   - in a new transaction, Enter moves to the next field like Tab
     (`useTableNavigator(..., { enterMovesRight })`) and saves from the last
     field (Inflow); picking a date, account, payee or category also moves on
