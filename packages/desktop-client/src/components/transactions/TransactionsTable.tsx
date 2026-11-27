@@ -180,6 +180,12 @@ import type {
   TransactionEditFunction,
   TransactionUpdateFunction,
 } from './table/utils';
+import {
+  getMovableTransactionIds,
+  getTransactionDrag,
+  setTransactionDrag,
+  TRANSACTION_DRAG_TYPE,
+} from './transactionMove';
 import { useTransactionRowContextActions } from './useTransactionRowContextActions';
 
 type AmountColumnWidths = {
@@ -1493,6 +1499,8 @@ type TransactionProps = {
   showHiddenCategories?: boolean;
   // Drag and drop props
   canDrag?: boolean;
+  // Rows may be dragged onto a sidebar account to move them there
+  canMove?: boolean;
   draggedDate?: string | null;
   draggedId?: TransactionEntity['id'] | null;
   draggedParentId?: TransactionEntity['parent_id'] | null;
@@ -1555,6 +1563,7 @@ const Transaction = memo(function Transaction({
   allowSplitTransaction,
   showHiddenCategories,
   canDrag = false,
+  canMove = false,
   draggedDate,
   draggedId,
   draggedParentId,
@@ -1999,14 +2008,19 @@ const Transaction = memo(function Transaction({
       window.removeEventListener('blur', stopSelecting);
     };
   }, [isSelectingBalance]);
+  const canReorder = canDrag && !isOnlyTransactionOnDate;
+  const canMoveRow =
+    canMove &&
+    !isChildTransaction &&
+    !isPreview &&
+    !isTemporaryId(transaction.id);
   const allowRowDrag =
-    canDrag &&
+    (canReorder || canMoveRow) &&
     !isSelectingBalance &&
-    !isOnlyTransactionOnDate &&
     (!editing || focusedField === 'select' || focusedField === 'cleared');
   const { dragRef, dragProps } = useDrag<TransactionEntity>({
     item: originalTransaction,
-    type: 'transaction',
+    type: TRANSACTION_DRAG_TYPE,
     canDrag: allowRowDrag,
     onDragChange,
     preview: previewRef,
@@ -2019,20 +2033,22 @@ const Transaction = memo(function Transaction({
   const isSiblingDrag = isChildTransaction && draggedParentId === parentId;
   const isSiblingPreviewDrag =
     isPreview && draggedIsPreview && draggedDate === transaction.date;
-  const safeOnDrop: OnDropCallback | undefined = isPreview
-    ? isSiblingPreviewDrag
-      ? onDrop
-      : undefined
-    : draggedIsPreview
-      ? undefined
-      : isChildTransaction
-        ? isSiblingDrag
-          ? onDrop
-          : undefined
-        : onDrop;
+  const safeOnDrop: OnDropCallback | undefined = !canDrag
+    ? undefined
+    : isPreview
+      ? isSiblingPreviewDrag
+        ? onDrop
+        : undefined
+      : draggedIsPreview
+        ? undefined
+        : isChildTransaction
+          ? isSiblingDrag
+            ? onDrop
+            : undefined
+          : onDrop;
 
   const { dropRef, dropProps, dropPos } = useDrop<TransactionEntity>({
-    types: 'transaction',
+    types: TRANSACTION_DRAG_TYPE,
     id: transaction.id,
     onDrop: safeOnDrop,
   });
@@ -2102,7 +2118,7 @@ const Transaction = memo(function Transaction({
 
   // Show drop highlight only for valid targets that aren't the dragged row
   const showDropHighlight = Boolean(
-    dropPos && isValidDropTarget && !isBeingDragged,
+    canDrag && dropPos && isValidDropTarget && !isBeingDragged,
   );
 
   useTransactionRowContextActions({
@@ -2844,68 +2860,87 @@ const Transaction = memo(function Transaction({
         <Cell width={5} />
       </Row>
       <DragPreview ref={previewRef}>
-        {() => (
-          <View
-            style={{
-              backgroundColor: theme.tableBackground,
-              borderRadius: 4,
-              padding: '8px 16px',
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)',
-              width: '50vw',
-              minWidth: 500,
-              flexDirection: 'row',
-              alignItems: 'center',
-              border: '1px solid ' + theme.tableBorder,
-              opacity: 0.8,
-            }}
-          >
-            <Text style={{ color: theme.tableText, width: '10%' }}>
-              {date ? formatDate(parseISO(date), dateFormat) : ''}
-            </Text>
-            <Text
+        {() => {
+          const count = getTransactionDrag()?.count ?? 1;
+          return count > 1 ? (
+            <View
               style={{
-                fontWeight: 500,
-                color: theme.tableText,
-                width: '50%',
-                paddingLeft: 16,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
+                backgroundColor: theme.tableBackground,
+                borderRadius: 4,
+                padding: '8px 16px',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)',
+                border: '1px solid ' + theme.tableBorder,
               }}
             >
-              {payee?.name || importedPayee || <Trans>No payee</Trans>}
-            </Text>
-            <Text
+              <Text style={{ color: theme.tableText, fontWeight: 500 }}>
+                <Trans count={count}>{{ count }} transactions</Trans>
+              </Text>
+            </View>
+          ) : (
+            <View
               style={{
-                color: isParent ? theme.tableTextSubdued : theme.tableText,
-                fontStyle: isParent ? 'italic' : undefined,
-                width: '30%',
-                paddingLeft: 16,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
+                backgroundColor: theme.tableBackground,
+                borderRadius: 4,
+                padding: '8px 16px',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)',
+                width: '50vw',
+                minWidth: 500,
+                flexDirection: 'row',
+                alignItems: 'center',
+                border: '1px solid ' + theme.tableBorder,
+                opacity: 0.8,
               }}
             >
-              {isParent ? (
-                <Trans>Split ({{ count: subtransactions?.length ?? 0 }})</Trans>
-              ) : categoryId ? (
-                (getCategoriesById(categoryGroups)[categoryId]?.name ?? '')
-              ) : (
-                ''
-              )}
-            </Text>
-            <Text
-              style={{
-                color: theme.tableText,
-                width: '10%',
-                paddingLeft: 16,
-                textAlign: 'right',
-              }}
-            >
-              {integerToCurrency(amount)}
-            </Text>
-          </View>
-        )}
+              <Text style={{ color: theme.tableText, width: '10%' }}>
+                {date ? formatDate(parseISO(date), dateFormat) : ''}
+              </Text>
+              <Text
+                style={{
+                  fontWeight: 500,
+                  color: theme.tableText,
+                  width: '50%',
+                  paddingLeft: 16,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {payee?.name || importedPayee || <Trans>No payee</Trans>}
+              </Text>
+              <Text
+                style={{
+                  color: isParent ? theme.tableTextSubdued : theme.tableText,
+                  fontStyle: isParent ? 'italic' : undefined,
+                  width: '30%',
+                  paddingLeft: 16,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {isParent ? (
+                  <Trans>
+                    Split ({{ count: subtransactions?.length ?? 0 }})
+                  </Trans>
+                ) : categoryId ? (
+                  (getCategoriesById(categoryGroups)[categoryId]?.name ?? '')
+                ) : (
+                  ''
+                )}
+              </Text>
+              <Text
+                style={{
+                  color: theme.tableText,
+                  width: '10%',
+                  paddingLeft: 16,
+                  textAlign: 'right',
+                }}
+              >
+                {integerToCurrency(amount)}
+              </Text>
+            </View>
+          );
+        }}
       </DragPreview>
     </View>
   );
@@ -3465,6 +3500,7 @@ type TransactionTableInnerProps = {
   draggedId?: TransactionEntity['id'] | null;
   draggedParentId?: TransactionEntity['parent_id'] | null;
   draggedDate?: string | null;
+  canMove?: boolean;
   onDragChange?: OnDragChangeCallback<TransactionEntity>;
   onDrop?: OnDropCallback;
 };
@@ -3684,6 +3720,7 @@ function TransactionTableInner({
         allowSplitTransaction={allowSplitTransaction}
         showHiddenCategories={showHiddenCategories}
         canDrag={props.canDrag}
+        canMove={props.canMove}
         draggedId={props.draggedId}
         draggedParentId={props.draggedParentId}
         draggedDate={props.draggedDate}
@@ -3923,6 +3960,10 @@ export type TransactionTableProps = {
     ids: TransactionEntity['id'][],
   ) => void;
   onMakeAsNonSplitTransactions: (ids: string[]) => void;
+  onMoveToAccount?: (
+    ids: TransactionEntity['id'][],
+    accountId: AccountEntity['id'],
+  ) => void;
   showSelection: boolean;
   allowSplitTransaction?: boolean;
   onManagePayees: (id?: PayeeEntity['id']) => void;
@@ -4027,8 +4068,36 @@ export const TransactionTable = forwardRef(
       [props.sortField, props.isFiltered, props.onReorder],
     );
 
+    // Read when a drag starts, so rows don't re-render as the selection changes
+    const latestMove = useRef<{
+      selected: Set<TransactionEntity['id']>;
+      props: TransactionTableProps;
+    } | null>(null);
+
     const onDragChange = useCallback<OnDragChangeCallback<TransactionEntity>>(
       drag => {
+        const move = latestMove.current;
+        if (drag.state === 'start-preview' && drag.item && move) {
+          const { id } = drag.item;
+          // Dragging a selected row takes the whole selection with it
+          const ids = move.selected.has(id) ? [...move.selected] : [id];
+          const { transactions, payees, onMoveToAccount } = move.props;
+          const movable = (accountId: AccountEntity['id']) =>
+            getMovableTransactionIds(transactions, ids, accountId, payees);
+          setTransactionDrag(
+            onMoveToAccount
+              ? {
+                  count: ids.length,
+                  canMoveTo: accountId => movable(accountId).length > 0,
+                  moveTo: accountId =>
+                    onMoveToAccount(movable(accountId), accountId),
+                }
+              : null,
+          );
+        } else if (drag.state === 'end') {
+          setTransactionDrag(null);
+        }
+
         if (drag.state === 'start-preview') {
           // Set dragged item info immediately when drag preview starts
           setDraggedId(drag.item?.id ?? null);
@@ -4212,6 +4281,9 @@ export const TransactionTable = forwardRef(
     const afterSaveFunc = useRef<null | (() => void)>(null);
     const [_, forceRerender] = useState({});
     const selectedItems = useSelectedItems();
+    useLayoutEffect(() => {
+      latestMove.current = { selected: selectedItems, props };
+    });
     // Fields the user explicitly emptied while entering the new transaction,
     // tracked per row id so a clear on one split row doesn't affect its
     // siblings. Rules re-run on every field commit, and they may not re-fill
@@ -5065,6 +5137,7 @@ export const TransactionTable = forwardRef(
             allowSplitTransaction={props.allowSplitTransaction}
             showHiddenCategories={showHiddenCategories}
             canDrag={canDrag}
+            canMove={isYnabRegister && props.onMoveToAccount != null}
             draggedId={draggedId}
             draggedParentId={draggedParentId}
             draggedDate={draggedDate}

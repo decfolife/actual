@@ -32,6 +32,7 @@ import { isTouchDevice } from '#util/isTouchDevice';
 
 import { AdjustBalancePopover } from './AdjustBalancePopover';
 import { EditAccountPopover } from './EditAccountPopover';
+import { useTransactionDropTarget } from './useTransactionDropTarget';
 
 export const accountNameStyle: StyleProperties = {
   marginTop: -2,
@@ -113,6 +114,11 @@ export function Account<FieldName extends SheetFields<'account'>>({
     id: account && account.id,
     onDrop,
   });
+
+  // Transactions dragged here from the register move into this account
+  const { isTransactionOver, transactionDropProps } = useTransactionDropTarget(
+    account && !account.closed ? account.id : undefined,
+  );
 
   const [isEditing, setIsEditing] = useState(false);
 
@@ -197,7 +203,18 @@ export function Account<FieldName extends SheetFields<'account'>>({
           onClose={() => setIsAdjustingBalance(false)}
         />
       )}
-      <View innerRef={triggerRef}>
+      <View
+        innerRef={triggerRef}
+        {...transactionDropProps}
+        style={
+          isTransactionOver && {
+            backgroundColor: theme.sidebarItemBackgroundHover,
+            outline: `2px solid ${theme.sidebarItemTextSelected}`,
+            outlineOffset: -2,
+            borderRadius: 4,
+          }
+        }
+      >
         <DropHighlight pos={dropPos} />
         <View innerRef={handleDragRef}>
           <Link

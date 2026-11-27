@@ -51,6 +51,12 @@ type BatchEditProps = {
   ) => void;
 };
 
+type BatchMoveToAccountProps = {
+  ids: Array<TransactionEntity['id']>;
+  account: AccountEntity;
+  onSuccess?: (ids: Array<TransactionEntity['id']>) => void;
+};
+
 type BatchDuplicateProps = {
   ids: Array<TransactionEntity['id']>;
   onSuccess?: (ids: Array<TransactionEntity['id']>) => void;
@@ -281,6 +287,67 @@ export function useTransactionBatchActions() {
     } else {
       openFieldEditor();
     }
+  };
+
+  // Move transactions (a split with all its lines) into another account
+  const onBatchMoveToAccount = async ({
+    ids,
+    account,
+    onSuccess,
+  }: BatchMoveToAccountProps) => {
+    const move = async () => {
+      const { data } = await aqlQuery(
+        q('transactions')
+          .filter({ id: { $oneof: ids } })
+          .select('*')
+          .options({ splits: 'grouped' }),
+      );
+      let transactions = ungroupTransactions(data as TransactionEntity[]);
+
+      const changes: Diff<TransactionEntity> = {
+        added: [],
+        deleted: [],
+        updated: [],
+      };
+      // A split's lines follow it, but need clearing of their category too
+      // when it goes off budget
+      const idSet = new Set(ids);
+      const rows = transactions.filter(
+        t =>
+          idSet.has(t.id) ||
+          (account.offbudget && t.parent_id && idSet.has(t.parent_id)),
+      );
+
+      rows.forEach(({ id }) => {
+        const current = transactions.find(t => t.id === id);
+        if (!current) {
+          return;
+        }
+        const { diff } = updateTransaction(transactions, {
+          ...current,
+          ...(!current.is_child && { account: account.id, reconciled: false }),
+          // An off-budget account's transactions have no category
+          ...(account.offbudget && {
+            category: null as unknown as undefined,
+          }),
+        });
+        transactions = applyChanges<TransactionEntity>(diff, transactions);
+
+        changes.added = changes.added.concat(diff.added);
+        changes.updated = changes.updated.concat(diff.updated);
+        changes.deleted = changes.deleted.concat(diff.deleted);
+      });
+
+      await send('transactions-batch-update', changes);
+
+      onSuccess?.(ids);
+    };
+
+    await checkForReconciledTransactions(
+      ids,
+      'batchEditWithReconciled',
+      () => void move(),
+    );
   };
 
   const onBatchDuplicate = async ({ ids, onSuccess }: BatchDuplicateProps) => {
@@ -597,6 +664,7 @@ export function useTransactionBatchActions() {
 
   return {
     onBatchEdit,
+    onBatchMoveToAccount,
     onBatchDuplicate,
     onBatchDelete,
     onBatchLinkSchedule,

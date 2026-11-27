@@ -261,6 +261,9 @@ type AccountInternalProps = {
   expandSplits?: boolean | undefined;
   savedFilters: TransactionFilterEntity[];
   onBatchEdit: ReturnType<typeof useTransactionBatchActions>['onBatchEdit'];
+  onBatchMoveToAccount: ReturnType<
+    typeof useTransactionBatchActions
+  >['onBatchMoveToAccount'];
   onBatchDuplicate: ReturnType<
     typeof useTransactionBatchActions
   >['onBatchDuplicate'];
@@ -1317,6 +1320,17 @@ class AccountInternal extends PureComponent<
     });
   };
 
+  onMoveToAccount = (ids: string[], accountId: AccountEntity['id']) => {
+    const account = this.props.accounts.find(a => a.id === accountId);
+    if (account) {
+      void this.props.onBatchMoveToAccount({
+        ids,
+        account,
+        onSuccess: this.refetchTransactions,
+      });
+    }
+  };
+
   onBatchDuplicate = (ids: string[]) => {
     void this.props.onBatchDuplicate({
       ids,
@@ -2192,6 +2206,7 @@ class AccountInternal extends PureComponent<
                         this.onMakeAsNonSplitTransactions
                       }
                       onRefetch={this.refetchTransactions}
+                      onMoveToAccount={this.onMoveToAccount}
                       focusedTransactionId={this.state.focusedTransactionId}
                       onFocusedTransactionShown={this.onFocusedTransactionShown}
                       onCloseAddTransaction={this.onCloseAddTransaction}
@@ -2247,6 +2262,7 @@ type AccountHackProps = Omit<
   | 'dispatch'
   | 'splitsExpandedDispatch'
   | 'onBatchEdit'
+  | 'onBatchMoveToAccount'
   | 'onBatchDuplicate'
   | 'onBatchLinkSchedule'
   | 'onBatchUnlinkSchedule'
@@ -2259,6 +2275,7 @@ function AccountHack(props: AccountHackProps) {
   const dispatch = useDispatch();
   const {
     onBatchEdit,
+    onBatchMoveToAccount,
     onBatchDuplicate,
     onBatchLinkSchedule,
     onBatchUnlinkSchedule,
@@ -2271,6 +2288,7 @@ function AccountHack(props: AccountHackProps) {
       dispatch={dispatch}
       splitsExpandedDispatch={splitsExpandedDispatch}
       onBatchEdit={onBatchEdit}
+      onBatchMoveToAccount={onBatchMoveToAccount}
       onBatchDuplicate={onBatchDuplicate}
       onBatchLinkSchedule={onBatchLinkSchedule}
       onBatchUnlinkSchedule={onBatchUnlinkSchedule}

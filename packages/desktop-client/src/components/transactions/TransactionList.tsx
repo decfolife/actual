@@ -107,6 +107,7 @@ type TransactionListProps = Pick<
   | 'onCreateRule'
   | 'onFocusedTransactionShown'
   | 'onMakeAsNonSplitTransactions'
+  | 'onMoveToAccount'
   | 'onSort'
   | 'onScheduleAction'
   | 'payees'
@@ -184,6 +185,7 @@ export function TransactionList({
   onCreateRule,
   onScheduleAction,
   onMakeAsNonSplitTransactions,
+  onMoveToAccount,
 }: TransactionListProps) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -559,6 +561,7 @@ export function TransactionList({
         onCreateRule={onCreateRule}
         onScheduleAction={onScheduleAction}
         onMakeAsNonSplitTransactions={onMakeAsNonSplitTransactions}
+        onMoveToAccount={onMoveToAccount}
         showSelection={showSelection}
         allowSplitTransaction={allowSplitTransaction}
       />

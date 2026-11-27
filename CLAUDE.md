@@ -286,6 +286,12 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
     (`transactions/payeeCategory.ts`). It wins over payee rules, and a
     category the user picked is left alone. The touch entry screen does the
     same. The other side of a new transfer stays uncleared.
+  - drag a row onto a sidebar account to move it there; dragging a selected
+    row moves the whole selection (`transactions/transactionMove.ts` holds the
+    rules, `sidebar/useTransactionDropTarget.ts` the drop). A split moves as a
+    whole, off-budget accounts clear the category, and upcoming rows and
+    transfers to or from the target account stay put. Account rows also take
+    react-dnd drags (reordering), so only transaction drags are handled.
   - in a new transaction, Enter moves to the next field like Tab
     (`useTableNavigator(..., { enterMovesRight })`) and saves from the last
     field (Inflow); picking a date, account, payee or category also moves on

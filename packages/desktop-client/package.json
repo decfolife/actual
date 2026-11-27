@@ -96,6 +96,7 @@
     "#components/transactions/payeeCategory": "./src/components/transactions/payeeCategory.ts",
     "#components/transactions/table/columns": "./src/components/transactions/table/columns.ts",
     "#components/transactions/table/utils": "./src/components/transactions/table/utils.ts",
+    "#components/transactions/transactionMove": "./src/components/transactions/transactionMove.ts",
     "#components/util/accountValidation": "./src/components/util/accountValidation.ts",
     "#components/util/countries": "./src/components/util/countries.ts",
     "#components/util/localeToCountry": "./src/components/util/localeToCountry.ts",
