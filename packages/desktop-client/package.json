@@ -82,6 +82,7 @@
     "#components/reports/tagScope": "./src/components/reports/tagScope.ts",
     "#components/reports/spendingAverageRange": "./src/components/reports/spendingAverageRange.ts",
     "#components/reports/reports/debtGridSort": "./src/components/reports/reports/debtGridSort.ts",
+    "#components/reports/reports/payoffTimeline": "./src/components/reports/reports/payoffTimeline.ts",
     "#components/reports/spreadsheets/cash-flow-spreadsheet": "./src/components/reports/spreadsheets/cash-flow-spreadsheet.tsx",
     "#components/reports/spreadsheets/*": "./src/components/reports/spreadsheets/*.ts",
     "#components/reports/useDashboardWidgetCopyMenu": "./src/components/reports/useDashboardWidgetCopyMenu.ts",

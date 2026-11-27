@@ -3,20 +3,15 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { Input } from '@actual-app/components/input';
-import { Select } from '@actual-app/components/select';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { send } from '@actual-app/core/platform/client/connection';
 import {
-  FAIR_UTILIZATION,
-  GOOD_UTILIZATION,
-  linesOn,
   projectUtilization,
   rateUtilization,
   utilization,
 } from '@actual-app/core/shared/credit-utilization';
-import type { UtilizationRating } from '@actual-app/core/shared/credit-utilization';
 import {
   paymentBudgets,
   paymentCategory,
@@ -37,6 +32,7 @@ import type { DebtTermsEntity } from '@actual-app/core/types/models';
 
 import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocomplete';
 import { isImportedHiddenGroup } from '#components/budget/HiddenCategoriesRow';
+import { withTotalSymbol } from '#components/budget/util';
 import { Checkbox } from '#components/forms';
 import { Page, PageHeader } from '#components/Page';
 import { PrivacyFilter } from '#components/PrivacyFilter';
@@ -51,8 +47,16 @@ import {
   toDebtSort,
 } from '#components/reports/reports/debtGridSort';
 import type { DebtColumn } from '#components/reports/reports/debtGridSort';
+import { DebtPayoffControls } from '#components/reports/reports/DebtPayoffControls';
 import { DebtPayoffSchedule } from '#components/reports/reports/DebtPayoffSchedule';
+import { DebtPayoffSummary } from '#components/reports/reports/DebtPayoffSummary';
 import { DebtSortHeader } from '#components/reports/reports/DebtSortHeader';
+import {
+  DebtUtilizationCard,
+  formatPercent,
+  ratingColors,
+  useRatingLabels,
+} from '#components/reports/reports/DebtUtilizationCard';
 import {
   DueDateInput,
   nextDueDate,
@@ -95,14 +99,6 @@ const orderCell = { ...cell, width: 75 } as const;
 // Slim fields so that rows stay as short as plain text rows
 const fieldStyle = { padding: '1px 5px' } as const;
 
-const ratingColors: Record<UtilizationRating, string> = {
-  good: theme.noticeTextDark,
-  fair: theme.warningText,
-  high: theme.errorText,
-};
-
-const formatPercent = (percent: number) => `${Math.round(percent)}%`;
-
 const STRATEGIES: DebtStrategy[] = [
   'avalanche',
   'snowball',
@@ -113,6 +109,7 @@ const STRATEGIES: DebtStrategy[] = [
 export function DebtPayoff() {
   const { t } = useTranslation();
   const format = useFormat();
+  const ratingLabels = useRatingLabels();
   const locale = useLocale();
   const dispatch = useDispatch();
 
@@ -131,9 +128,6 @@ export function DebtPayoff() {
 
   const [savedSort, setSort] = useLocalPref('ui.debtPayoffSort');
   const sort = toDebtSort(savedSort);
-
-  // The date to look up utilization on
-  const [checkDate, setCheckDate] = useState<string | null>(null);
 
   const openAccounts = accounts.filter(a => !a.closed);
   const balances = useAccountBalances(openAccounts.map(a => a.id));
@@ -445,31 +439,8 @@ export function DebtPayoff() {
     sort,
     onSort: (column: DebtColumn) => setSort(nextSort(sort, column)),
   };
-  const ratingLabels: Record<UtilizationRating, string> = {
-    good: t('Good'),
-    fair: t('Fair'),
-    high: t('High'),
-  };
-  /** When utilization first gets down to `mark` percent. */
-  function reaches(mark: number) {
-    if (usedNow != null && usedNow <= mark) {
-      return t('Now');
-    }
-    return prettyMonth(usedByMonth.find(u => u.percent <= mark)?.month ?? null);
-  }
-  const today = monthUtils.currentDay();
-  const isPastDate = checkDate != null && checkDate < today;
-  const checkLines =
-    checkDate != null && !isPastDate
-      ? linesOn(creditLines, plan, checkDate)
-      : null;
-  const usedOnDate = checkLines && utilization(checkLines);
-  function dateLabel() {
-    const month = checkDate?.slice(0, 7);
-    return month && !isPastDate && month >= startMonth
-      ? t('After {{month}} payments', { month: prettyMonth(month) })
-      : t('On that date');
-  }
+  /** Amounts in the summary cards, with a currency symbol */
+  const total = (v: number) => withTotalSymbol(money(v), format.currency);
   const saved = baseline.totalInterest - plan.totalInterest;
   const monthsSaved =
     baseline.monthsToDebtFree != null && plan.monthsToDebtFree != null
@@ -486,10 +457,12 @@ export function DebtPayoff() {
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: 10,
-            marginRight: 20,
+            margin: '0 20px 16px',
+            paddingBottom: 12,
+            borderBottom: `1px solid ${theme.pageTextSubdued}40`,
           }}
         >
-          <PageHeader title={t('Debt Payoff')} />
+          <PageHeader title={t('Debt Payoff')} style={{ marginLeft: 0 }} />
           <ReportTabs current="/reports/debt-payoff" />
         </View>
       }
@@ -504,66 +477,20 @@ export function DebtPayoff() {
         </Text>
       ) : (
         <View style={{ gap: 20, flexShrink: 0 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              gap: 20,
-              alignItems: 'flex-end',
-              flexWrap: 'wrap',
+          <DebtPayoffControls
+            strategy={strategy}
+            onChangeStrategy={value => {
+              setStrategy(value);
+              // Show the new strategy's order
+              setSort(null);
             }}
-          >
-            <View style={{ gap: 4 }}>
-              <Text>
-                <Trans>Strategy</Trans>
-              </Text>
-              <Select<DebtStrategy>
-                value={strategy}
-                onChange={value => {
-                  setStrategy(value);
-                  // Show the new strategy's order
-                  setSort(null);
-                }}
-                options={[
-                  ['avalanche', t('Avalanche (highest APR first)')],
-                  ['snowball', t('Snowball (smallest balance first)')],
-                  ['highest-payment', t('Highest monthly payment first')],
-                  ['custom', t('Custom order')],
-                ]}
-              />
-            </View>
-            <View style={{ gap: 4 }}>
-              <Text>
-                <Trans>Monthly payment</Trans>
-              </Text>
-              <AmountInput
-                value={payment}
-                // Leaving the field reports the amount already shown
-                onUpdate={v => {
-                  if (Math.abs(v) !== payment) {
-                    savePayment(Math.abs(v));
-                  }
-                }}
-                zeroSign="+"
-                style={{ width: 120 }}
-              />
-            </View>
-            <View style={{ gap: 4 }}>
-              <Text>
-                <Trans>Extra per month</Trans>
-              </Text>
-              <AmountInput
-                value={extra}
-                onUpdate={v => {
-                  const next = Math.max(0, v);
-                  if (next !== extra) {
-                    savePayment(next === 0 ? 0 : totalMinPayment + next);
-                  }
-                }}
-                zeroSign="+"
-                style={{ width: 120 }}
-              />
-            </View>
-          </View>
+            payment={payment}
+            onChangePayment={savePayment}
+            extra={extra}
+            onChangeExtra={next =>
+              savePayment(next === 0 ? 0 : totalMinPayment + next)
+            }
+          />
 
           {payment < totalMinPayment && (
             <Text style={{ color: theme.errorText }}>
@@ -592,113 +519,40 @@ export function DebtPayoff() {
             </Text>
           )}
 
-          <View style={{ flexDirection: 'row', gap: 30, flexWrap: 'wrap' }}>
-            <Stat
-              label={t('Debt-free')}
-              value={
-                plan.neverPaysOff
-                  ? t('Never at these payments')
-                  : prettyMonth(plan.debtFreeMonth)
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'stretch',
+              gap: 20,
+              maxWidth: 1200,
+            }}
+          >
+            <DebtPayoffSummary
+              debts={debts}
+              plan={plan}
+              colors={colors}
+              startMonth={startMonth}
+              savings={
+                extra > 0 && saved > 0
+                  ? { interest: saved, months: monthsSaved }
+                  : null
               }
+              money={total}
+              style={{ flex: '3 1 440px' }}
             />
-            <Stat
-              label={t('Total interest')}
-              value={money(plan.totalInterest)}
-            />
-            <Stat
-              label={t('Months')}
-              value={
-                plan.monthsToDebtFree == null || debts.length === 0
-                  ? '—'
-                  : String(plan.monthsToDebtFree)
-              }
-            />
-            {extra > 0 && saved > 0 && (
-              <Stat
-                label={t('Saved by paying extra')}
-                value={t('{{amount}} and {{months}} months', {
-                  amount: money(saved),
-                  months: monthsSaved,
-                })}
+            {usedNow != null && (
+              <DebtUtilizationCard
+                used={usedNow}
+                usedByMonth={usedByMonth}
+                creditLines={creditLines}
+                plan={plan}
+                startMonth={startMonth}
+                money={total}
+                style={{ flex: '2 1 340px' }}
               />
             )}
           </View>
-
-          {usedNow != null && (
-            <View style={{ gap: 8 }}>
-              <View style={{ flexDirection: 'row', gap: 30, flexWrap: 'wrap' }}>
-                <Stat
-                  label={t('Credit utilization')}
-                  value={t('{{percent}} · {{rating}}', {
-                    percent: formatPercent(usedNow),
-                    rating: ratingLabels[rateUtilization(usedNow)],
-                  })}
-                  color={ratingColors[rateUtilization(usedNow)]}
-                />
-                <Stat
-                  label={t('{{percent}} or less', {
-                    percent: formatPercent(FAIR_UTILIZATION),
-                  })}
-                  value={reaches(FAIR_UTILIZATION)}
-                />
-                <Stat
-                  label={t('{{percent}} or less', {
-                    percent: formatPercent(GOOD_UTILIZATION),
-                  })}
-                  value={reaches(GOOD_UTILIZATION)}
-                />
-                <View style={{ gap: 4 }}>
-                  <Text style={{ color: theme.pageText, fontWeight: 500 }}>
-                    <Trans>Check a date</Trans>
-                  </Text>
-                  <View style={{ width: 120 }}>
-                    <OptionalDateInput
-                      label={t('Date to check utilization')}
-                      date={checkDate}
-                      onUpdate={setCheckDate}
-                    />
-                  </View>
-                </View>
-                {checkDate != null && (
-                  <Stat
-                    label={dateLabel()}
-                    value={
-                      usedOnDate == null
-                        ? '—'
-                        : t('{{percent}} · {{rating}}', {
-                            percent: formatPercent(usedOnDate),
-                            rating: ratingLabels[rateUtilization(usedOnDate)],
-                          })
-                    }
-                    color={
-                      usedOnDate == null
-                        ? undefined
-                        : ratingColors[rateUtilization(usedOnDate)]
-                    }
-                    detail={
-                      checkLines
-                        ? t('{{owed}} of {{limit}} used', {
-                            owed: money(
-                              checkLines.reduce((s, l) => s + l.balance, 0),
-                            ),
-                            limit: money(
-                              checkLines.reduce((s, l) => s + l.limit, 0),
-                            ),
-                          })
-                        : t('Pick today or a later date')
-                    }
-                  />
-                )}
-              </View>
-              <Text style={{ color: theme.pageTextSubdued }}>
-                <Trans>
-                  Utilization has a large effect on credit scores: above 30%
-                  tends to lower them, and 10% or less is best. These are common
-                  guidelines, and the dates assume no new charges.
-                </Trans>
-              </Text>
-            </View>
-          )}
 
           <View
             style={{
@@ -1173,32 +1027,5 @@ function TermInput({
       onChangeValue={setText}
       onUpdate={onUpdate}
     />
-  );
-}
-
-function Stat({
-  label,
-  value,
-  color = theme.pageText,
-  detail,
-}: {
-  label: string;
-  value: string;
-  color?: string;
-  /** Smaller line under the value */
-  detail?: string;
-}) {
-  return (
-    <View>
-      <Text style={{ color: theme.pageText, fontWeight: 500 }}>{label}</Text>
-      <Text style={{ fontSize: 22, fontWeight: 700, color }}>
-        <PrivacyFilter>{value}</PrivacyFilter>
-      </Text>
-      {detail && (
-        <Text style={{ color: theme.pageTextSubdued }}>
-          <PrivacyFilter>{detail}</PrivacyFilter>
-        </Text>
-      )}
-    </View>
   );
 }

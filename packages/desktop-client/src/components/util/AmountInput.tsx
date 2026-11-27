@@ -12,6 +12,7 @@ import { Button } from '@actual-app/components/button';
 import { SvgAdd, SvgSubtract } from '@actual-app/components/icons/v1';
 import { baseInputStyle, Input } from '@actual-app/components/input';
 import { styles } from '@actual-app/components/styles';
+import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { amountToInteger, integerToAmount } from '@actual-app/core/shared/util';
@@ -41,6 +42,8 @@ type AmountInputProps = {
   focused?: boolean;
   disabled?: boolean;
   autoDecimals?: boolean;
+  /** Shown inside the field in place of the sign button */
+  prefix?: string;
 };
 
 export function AmountInput({
@@ -60,6 +63,7 @@ export function AmountInput({
   focused,
   disabled = false,
   autoDecimals = false,
+  prefix,
 }: AmountInputProps) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -195,21 +199,25 @@ export function AmountInput({
         }),
       }}
     >
-      <Button
-        variant="bare"
-        isDisabled={disabled || !!sign}
-        aria-label={symbol === '-' ? t('Make positive') : t('Make negative')}
-        style={{ padding: '0 7px' }}
-        onPress={onSwitch}
-        ref={buttonRef}
-      >
-        {symbol === '-' && (
-          <SvgSubtract style={{ width: 8, height: 8, color: 'inherit' }} />
-        )}
-        {symbol === '+' && (
-          <SvgAdd style={{ width: 8, height: 8, color: 'inherit' }} />
-        )}
-      </Button>
+      {prefix == null ? (
+        <Button
+          variant="bare"
+          isDisabled={disabled || !!sign}
+          aria-label={symbol === '-' ? t('Make positive') : t('Make negative')}
+          style={{ padding: '0 7px' }}
+          onPress={onSwitch}
+          ref={buttonRef}
+        >
+          {symbol === '-' && (
+            <SvgSubtract style={{ width: 8, height: 8, color: 'inherit' }} />
+          )}
+          {symbol === '+' && (
+            <SvgAdd style={{ width: 8, height: 8, color: 'inherit' }} />
+          )}
+        </Button>
+      ) : (
+        <Text style={{ alignSelf: 'center', paddingLeft: 9 }}>{prefix}</Text>
+      )}
 
       <Input
         id={id}
