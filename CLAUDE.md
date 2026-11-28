@@ -342,7 +342,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   change); a payoff card (`DebtPayoffSummary.tsx`: debt-free date, a timeline
   cut where each debt is paid off, `payoffTimeline.ts`, time remaining,
   interest, savings) beside a utilization card
-  (`DebtUtilizationCard.tsx`); then the account grid, schedule and chart.
+  (`DebtUtilizationCard.tsx`); then the debt balance chart, account grid
+  (min payment sits before owed) and schedule.
   Card amounts show a currency symbol (`withTotalSymbol`); the grid doesn't.
 - Lists every open account with a negative balance. Per-account terms live in
   the synced `debt_terms` table (`loot-core/src/server/debt-terms/`): APR,

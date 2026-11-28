@@ -41,6 +41,7 @@ import {
   DebtPayoffGraph,
 } from '#components/reports/graphs/DebtPayoffGraph';
 import type { DebtPayoffPoint } from '#components/reports/graphs/DebtPayoffGraph';
+import { DebtCard } from '#components/reports/reports/DebtCard';
 import {
   nextSort,
   sortRows,
@@ -554,6 +555,23 @@ export function DebtPayoff() {
             )}
           </View>
 
+          {!plan.neverPaysOff && debts.length > 0 && (
+            <DebtCard
+              label={t('Debt balance over time')}
+              // Lines up with the cards above
+              style={{ maxWidth: 1200 }}
+            >
+              <DebtPayoffGraph
+                series={debts.map(d => ({
+                  id: d.id,
+                  name: d.name,
+                  color: colors[d.id],
+                }))}
+                data={chartData}
+              />
+            </DebtCard>
+          )}
+
           <View
             style={{
               // Only as wide as its columns
@@ -588,6 +606,13 @@ export function DebtPayoff() {
               >
                 <Trans>Budget category</Trans>
               </DebtSortHeader>
+              <DebtSortHeader
+                {...sortProps}
+                column="minPayment"
+                style={amountFieldCell}
+              >
+                <Trans>Min payment</Trans>
+              </DebtSortHeader>
               <DebtSortHeader {...sortProps} column="owed" style={amountCell}>
                 <Trans>Owed</Trans>
               </DebtSortHeader>
@@ -613,13 +638,6 @@ export function DebtPayoff() {
               </DebtSortHeader>
               <DebtSortHeader {...sortProps} column="promoEnd" style={dateCell}>
                 <Trans>Promo ends</Trans>
-              </DebtSortHeader>
-              <DebtSortHeader
-                {...sortProps}
-                column="minPayment"
-                style={amountFieldCell}
-              >
-                <Trans>Min payment</Trans>
               </DebtSortHeader>
               <DebtSortHeader {...sortProps} column="dueDate" style={dateCell}>
                 <Trans>Due date</Trans>
@@ -739,6 +757,16 @@ export function DebtPayoff() {
                       }}
                     />
                   </View>
+                  <View style={amountFieldCell}>
+                    <AmountInput
+                      value={tm?.min_payment ?? 0}
+                      zeroSign="+"
+                      inputStyle={fieldStyle}
+                      onUpdate={v =>
+                        saveTerms(a.id, { min_payment: Math.max(0, v) })
+                      }
+                    />
+                  </View>
                   <Text style={amountCell}>
                     <PrivacyFilter>{money(owedNow(a.id))}</PrivacyFilter>
                   </Text>
@@ -801,16 +829,6 @@ export function DebtPayoff() {
                       date={tm?.promo_end ?? null}
                       onUpdate={promoEnd =>
                         saveTerms(a.id, { promo_end: promoEnd })
-                      }
-                    />
-                  </View>
-                  <View style={amountFieldCell}>
-                    <AmountInput
-                      value={tm?.min_payment ?? 0}
-                      zeroSign="+"
-                      inputStyle={fieldStyle}
-                      onUpdate={v =>
-                        saveTerms(a.id, { min_payment: Math.max(0, v) })
                       }
                     />
                   </View>
@@ -933,6 +951,9 @@ export function DebtPayoff() {
                 )}
               </Text>
               <Text style={categoryCell} />
+              <Text style={amountFieldCell}>
+                <PrivacyFilter>{money(totalMinPayment)}</PrivacyFilter>
+              </Text>
               <Text style={amountCell}>
                 <PrivacyFilter>{money(totalOwed)}</PrivacyFilter>
               </Text>
@@ -943,9 +964,6 @@ export function DebtPayoff() {
               <Text style={rateCell} />
               <Text style={promoCell} />
               <Text style={dateCell} />
-              <Text style={amountFieldCell}>
-                <PrivacyFilter>{money(totalMinPayment)}</PrivacyFilter>
-              </Text>
               <Text style={dateCell} />
               <Text style={monthlyInterestCell}>
                 <PrivacyFilter>{money(nextInterest)}</PrivacyFilter>
@@ -967,26 +985,6 @@ export function DebtPayoff() {
               paidMonth={{ month: thisMonth, amounts: madePayments }}
               onUpdateBudget={row => void updateBudget(row)}
             />
-          )}
-
-          {!plan.neverPaysOff && debts.length > 0 && (
-            <View
-              style={{
-                backgroundColor: theme.tableBackground,
-                border: `1px solid ${theme.tableBorder}`,
-                borderRadius: 4,
-                padding: 12,
-              }}
-            >
-              <DebtPayoffGraph
-                series={debts.map(d => ({
-                  id: d.id,
-                  name: d.name,
-                  color: colors[d.id],
-                }))}
-                data={chartData}
-              />
-            </View>
           )}
         </View>
       )}
