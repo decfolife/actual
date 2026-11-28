@@ -522,58 +522,6 @@ export function DebtPayoff() {
 
           <View
             style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              alignItems: 'stretch',
-              gap: 20,
-              maxWidth: 1200,
-            }}
-          >
-            <DebtPayoffSummary
-              debts={debts}
-              plan={plan}
-              colors={colors}
-              startMonth={startMonth}
-              savings={
-                extra > 0 && saved > 0
-                  ? { interest: saved, months: monthsSaved }
-                  : null
-              }
-              money={total}
-              style={{ flex: '3 1 440px' }}
-            />
-            {usedNow != null && (
-              <DebtUtilizationCard
-                used={usedNow}
-                usedByMonth={usedByMonth}
-                creditLines={creditLines}
-                plan={plan}
-                startMonth={startMonth}
-                money={total}
-                style={{ flex: '2 1 340px' }}
-              />
-            )}
-          </View>
-
-          {!plan.neverPaysOff && debts.length > 0 && (
-            <DebtCard
-              label={t('Debt balance over time')}
-              // Lines up with the cards above
-              style={{ maxWidth: 1200 }}
-            >
-              <DebtPayoffGraph
-                series={debts.map(d => ({
-                  id: d.id,
-                  name: d.name,
-                  color: colors[d.id],
-                }))}
-                data={chartData}
-              />
-            </DebtCard>
-          )}
-
-          <View
-            style={{
               // Only as wide as its columns
               alignSelf: 'flex-start',
               maxWidth: '100%',
@@ -985,6 +933,58 @@ export function DebtPayoff() {
               paidMonth={{ month: thisMonth, amounts: madePayments }}
               onUpdateBudget={row => void updateBudget(row)}
             />
+          )}
+
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'stretch',
+              gap: 20,
+              maxWidth: 1200,
+            }}
+          >
+            <DebtPayoffSummary
+              debts={debts}
+              plan={plan}
+              colors={colors}
+              startMonth={startMonth}
+              savings={
+                extra > 0 && saved > 0
+                  ? { interest: saved, months: monthsSaved }
+                  : null
+              }
+              money={total}
+              style={{ flex: '3 1 440px' }}
+            />
+            {usedNow != null && (
+              <DebtUtilizationCard
+                used={usedNow}
+                usedByMonth={usedByMonth}
+                creditLines={creditLines}
+                plan={plan}
+                startMonth={startMonth}
+                money={total}
+                style={{ flex: '2 1 340px' }}
+              />
+            )}
+          </View>
+
+          {!plan.neverPaysOff && debts.length > 0 && (
+            <DebtCard
+              label={t('Debt balance over time')}
+              // Lines up with the cards above
+              style={{ maxWidth: 1200 }}
+            >
+              <DebtPayoffGraph
+                series={debts.map(d => ({
+                  id: d.id,
+                  name: d.name,
+                  color: colors[d.id],
+                }))}
+                data={chartData}
+              />
+            </DebtCard>
           )}
         </View>
       )}
