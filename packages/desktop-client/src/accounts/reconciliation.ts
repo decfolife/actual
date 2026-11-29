@@ -9,6 +9,7 @@ import {
 import { applyChanges } from '@actual-app/core/shared/util';
 import type {
   AccountEntity,
+  PayeeEntity,
   TransactionEntity,
 } from '@actual-app/core/types/models';
 import { t } from 'i18next';
@@ -92,15 +93,35 @@ export async function finishReconciliation(
   }
 }
 
+/** The payee with this name, created if there isn't one yet. */
+async function findOrCreatePayee(name: string): Promise<PayeeEntity['id']> {
+  const payees = await send('payees-get');
+  const payee = payees.find(
+    p => !p.transfer_acct && p.name.toLowerCase() === name.toLowerCase(),
+  );
+  return payee?.id ?? send('payee-create', { name });
+}
+
+/** Adjust Balance, with YNAB 4's payee for it. */
+export async function createBalanceAdjustment(
+  accountId: AccountEntity['id'],
+  diff: number,
+) {
+  const payee = await findOrCreatePayee(t('Manual Balance Adjustment'));
+  await createReconciliationTransaction(accountId, diff, undefined, payee);
+}
+
 export async function createReconciliationTransaction(
   accountId: AccountEntity['id'],
   diff: number,
   onRealized?: (transactions: TransactionEntity[]) => void,
+  payee?: PayeeEntity['id'],
 ) {
   const reconciliationTransactions = realizeTempTransactions([
     {
       id: 'temp',
       account: accountId,
+      payee,
       cleared: true,
       reconciled: false,
       amount: diff,

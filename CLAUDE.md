@@ -238,7 +238,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   (`Accounts.tsx`, pref `ui.collapsedAccountGroups`), less-used items moved to
   the bottom, which scrolls with the accounts on short screens.
 - Account rows: right-click menu = Adjust Balance (`AdjustBalancePopover.tsx`,
-  creates a reconciliation transaction) and Note; yellow hover tooltip with
+  creates a reconciliation transaction with the payee "Manual Balance
+  Adjustment") and Note; yellow hover tooltip with
   balance and notes (no graph).
 
 ### Account register (`components/accounts/`, `components/transactions/`)

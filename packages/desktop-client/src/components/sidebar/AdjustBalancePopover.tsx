@@ -10,7 +10,7 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type { AccountEntity } from '@actual-app/core/types/models';
 
-import { createReconciliationTransaction } from '#accounts/reconciliation';
+import { createBalanceAdjustment } from '#accounts/reconciliation';
 import { useFormat } from '#hooks/useFormat';
 import { useSheetValue } from '#hooks/useSheetValue';
 import * as bindings from '#spreadsheet/bindings';
@@ -70,7 +70,7 @@ function AdjustBalanceForm({ account, onClose }: AdjustBalanceFormProps) {
     }
     const diff = newBalance - balance;
     if (diff !== 0) {
-      await createReconciliationTransaction(account.id, diff);
+      await createBalanceAdjustment(account.id, diff);
     }
     onClose();
   }
