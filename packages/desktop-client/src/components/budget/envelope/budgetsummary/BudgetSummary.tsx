@@ -109,6 +109,7 @@ export const BudgetSummary = memo(({ month }: BudgetSummaryProps) => {
       defaultColor={collapsed ? cardIconColor : theme.budgetSummaryText}
       // Always shown on the compact card, like YNAB 4
       showPlaceholder={collapsed}
+      noteColor={collapsed ? '#f5d547' : undefined}
     />
   );
 
