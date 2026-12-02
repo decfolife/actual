@@ -269,7 +269,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 - Footer: Add a new transaction / Make a transfer strip
   (`AddTransactionBar.tsx`; new rows open at the bottom) and the bottom bar
   (`AccountFooter.tsx`): Scheduled Transactions, Cleared + Uncleared = Working
-  Balance (Search Total / Selected Total when relevant), Reconcile Account.
+  Balance (Search Total / Selected Total shown in front of them when
+  relevant, never in place of them), Reconcile Account.
 - Grid (`TransactionsTable.tsx`, all gated on `useIsYnabRegister()`):
   - slate header bar, YNAB column names (Memo, Outflow, Inflow) and order
     (enforced in `hooks/useTransactionTableColumns.ts`, running balance always
@@ -278,6 +279,11 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   - where an account balance can't be shown (All Accounts, a filter or a
     search) the balance column becomes a "Running Total" of the listed rows
     (`canShowRunningTotal` in `Account.tsx`); not on touch devices.
+  - while an Outflow/Inflow amount is edited a ▼ button opens the calculator
+    (`AmountCalculatorButton.tsx`, the same calculator as the budget menu) and
+    its result replaces the amount; popups opened from a cell mark themselves
+    `data-keep-editing` so the table doesn't end the edit when focus moves
+    into them (`useTableNavigator`'s `onBlur`);
   - resizable columns: drag a header edge, double-click to reset; widths in
     the local pref `ui.transactionColumnWidths`;
   - green "C" clearing badges; gray beveled checkboxes on every row;

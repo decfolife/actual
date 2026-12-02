@@ -416,6 +416,8 @@ function InputValue({
 
 type InputCellProps = ComponentProps<typeof Cell> & {
   inputProps?: ComponentProps<typeof InputValue>;
+  /** Shown beside the input while the cell is being edited */
+  after?: ReactNode;
   onUpdate?: ComponentProps<typeof InputValue>['onUpdate'];
   onBlur?: ComponentProps<typeof InputValue>['onBlur'];
   textAlign?: CSSProperties['textAlign'];
@@ -425,18 +427,22 @@ export function InputCell({
   onUpdate,
   onBlur,
   textAlign,
+  after,
   ...props
 }: InputCellProps) {
   return (
     <Cell textAlign={textAlign} {...props}>
       {() => (
-        <InputValue
-          value={props.value}
-          onUpdate={onUpdate}
-          onBlur={onBlur}
-          style={{ textAlign, ...(inputProps && inputProps.style) }}
-          {...inputProps}
-        />
+        <>
+          <InputValue
+            value={props.value}
+            onUpdate={onUpdate}
+            onBlur={onBlur}
+            style={{ textAlign, ...(inputProps && inputProps.style) }}
+            {...inputProps}
+          />
+          {after}
+        </>
       )}
     </Cell>
   );
@@ -1527,12 +1533,19 @@ export function useTableNavigator<T extends TableItem>(
         const prevNumModals = modalStackLength.current;
         const numModals = modalState.modalStack.length;
 
+        // Likewise for a popup opened from the field (such as the
+        // calculator), which marks itself with data-keep-editing
+        const toKeepEditing =
+          e.relatedTarget instanceof Element &&
+          e.relatedTarget.closest('[data-keep-editing]') != null;
+
         if (
           document.hasFocus() &&
           (e.relatedTarget == null ||
             !containerRef.current.contains(e.relatedTarget) ||
             containerRef.current === e.relatedTarget) &&
-          prevNumModals === numModals
+          prevNumModals === numModals &&
+          !toKeepEditing
         ) {
           onEdit(null);
         }

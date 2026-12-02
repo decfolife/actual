@@ -70,7 +70,9 @@ import {
 } from '@actual-app/core/shared/transactions';
 import {
   amountToCurrency,
+  amountToInteger,
   currencyToAmount,
+  integerToAmount,
   integerToCurrency,
   titleFirst,
 } from '@actual-app/core/shared/util';
@@ -157,6 +159,7 @@ import {
   isFutureTransaction,
 } from '#util/schedule-actions';
 
+import { AmountCalculatorButton } from './AmountCalculatorButton';
 import { canHaveCategory, getLastPayeeCategory } from './payeeCategory';
 import {
   isTransactionTableColumnAvailableInChildRows,
@@ -2614,11 +2617,29 @@ const Transaction = memo(function Transaction({
               ...styles.tnum,
               ...amountStyle,
             }}
+            after={
+              isYnab && !isPreview ? (
+                <AmountCalculatorButton
+                  amount={amountToInteger(currencyToAmount(debit) || 0)}
+                  onApply={cents =>
+                    onUpdate(
+                      'debit',
+                      amountToCurrency(integerToAmount(Math.abs(cents))),
+                    )
+                  }
+                />
+              ) : undefined
+            }
             inputProps={{
               value:
                 debit === '' && credit === '' ? amountToCurrency(0) : debit,
               onUpdate: onUpdate.bind(null, 'debit'),
               'data-1p-ignore': true,
+              // Room for the calculator button
+              style: {
+                textAlign: 'right',
+                ...(isYnab && { paddingRight: 24 }),
+              },
             }}
             privacyFilter={{
               activationFilters: [!isTemporaryId(transaction.id)],
@@ -2649,10 +2670,28 @@ const Transaction = memo(function Transaction({
               ...styles.tnum,
               ...amountStyle,
             }}
+            after={
+              isYnab && !isPreview ? (
+                <AmountCalculatorButton
+                  amount={amountToInteger(currencyToAmount(credit) || 0)}
+                  onApply={cents =>
+                    onUpdate(
+                      'credit',
+                      amountToCurrency(integerToAmount(Math.abs(cents))),
+                    )
+                  }
+                />
+              ) : undefined
+            }
             inputProps={{
               value: credit,
               onUpdate: onUpdate.bind(null, 'credit'),
               'data-1p-ignore': true,
+              // Room for the calculator button
+              style: {
+                textAlign: 'right',
+                ...(isYnab && { paddingRight: 24 }),
+              },
             }}
             privacyFilter={{
               activationFilters: [!isTemporaryId(transaction.id)],

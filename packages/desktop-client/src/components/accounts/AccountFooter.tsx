@@ -117,7 +117,7 @@ export function AccountFooter({
         }}
       >
         {selectedItems.size > 0 ? (
-          // Like YNAB 4: the selected total in place of cleared/uncleared
+          // The selected total goes first; the balances stay
           <>
             <Total
               label={t('Selected Total ({{count}})', {
@@ -128,31 +128,29 @@ export function AccountFooter({
             <Divider />
           </>
         ) : (
-          <>
-            {filteredCount != null && (
-              <>
-                <Total
-                  label={t('Search Total ({{count}})', {
-                    count: filteredCount,
-                  })}
-                  amount={filteredAmount ?? 0}
-                />
-                <Divider />
-              </>
-            )}
-            <Total
-              label={isCompact ? t('Cleared') : t('Cleared Balance')}
-              amount={cleared ?? 0}
-            />
-            <Operator>+</Operator>
-            <Total
-              label={isCompact ? t('Uncleared') : t('Uncleared Transactions')}
-              amount={uncleared ?? 0}
-              isNegativeRed
-            />
-            <Operator>=</Operator>
-          </>
+          filteredCount != null && (
+            <>
+              <Total
+                label={t('Search Total ({{count}})', {
+                  count: filteredCount,
+                })}
+                amount={filteredAmount ?? 0}
+              />
+              <Divider />
+            </>
+          )
         )}
+        <Total
+          label={isCompact ? t('Cleared') : t('Cleared Balance')}
+          amount={cleared ?? 0}
+        />
+        <Operator>+</Operator>
+        <Total
+          label={isCompact ? t('Uncleared') : t('Uncleared Transactions')}
+          amount={uncleared ?? 0}
+          isNegativeRed
+        />
+        <Operator>=</Operator>
         <Total
           label={isCompact ? t('Working') : t('Working Balance')}
           amount={working ?? 0}
