@@ -158,7 +158,11 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   `BudgetTotals.tsx`, `BudgetCategories.tsx`).
 - Budget cell ▼ menu (`envelope/QuickBudgetMenu.tsx`) with last month,
   averages, scheduled amounts and a calculator (`envelope/BudgetCalculator.tsx`);
-  server side `loot-core/src/server/budget/quick-budget.ts`.
+  server side `loot-core/src/server/budget/quick-budget.ts`. Its last row,
+  "Pay Now from Bill Money", shows only when an open account named Bill Money
+  exists. It enters this month's budgeted amount there today, already cleared,
+  in that category (`envelope/payNow.ts`); if exactly one debt account's
+  payment category is this one, it is a transfer to that account.
 - Month count: −/+ control (`MonthCountSelector.tsx`); `DynamicBudgetTable.tsx`
   fits up to 12 months and scales the whole budget down (CSS `zoom`, to 75%)
   when they don't fit at YNAB's 230px per month. The count is a per-device

@@ -537,6 +537,10 @@ export const ExpenseCategoryMonth = memo(function ExpenseCategoryMonth({
               setQuickMenuOpen(false);
               onEdit(null);
             }}
+            onPaid={() => {
+              setQuickMenuOpen(false);
+              onEdit(null);
+            }}
           />
         </Popover>
       </View>

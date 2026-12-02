@@ -9,28 +9,44 @@ import type { QuickBudgetValues } from '@actual-app/core/server/budget/quick-bud
 import { useQuery } from '@tanstack/react-query';
 
 import { FinancialText } from '#components/FinancialText';
+import { useAccounts } from '#hooks/useAccounts';
+import { useCategories } from '#hooks/useCategories';
+import { useDebtTerms } from '#hooks/useDebtTerms';
 import { useFormat } from '#hooks/useFormat';
+import { usePayees } from '#hooks/usePayees';
+import { addNotification } from '#notifications/notificationsSlice';
+import { useDispatch } from '#redux';
 
 import { BudgetCalculator } from './BudgetCalculator';
+import { debtAccountFor, findBillMoney, payNow } from './payNow';
 
 type QuickBudgetMenuProps = {
   categoryId: string;
   month: string;
   onSelect: (amount: number) => void;
+  /** Called once a payment has been entered with Pay Now */
+  onPaid: () => void;
 };
 
 /**
  * The menu YNAB 4 showed beside a budget cell being edited: pick last
  * month's budget or outflows, an average, the scheduled outflows, or the
- * amount that brings the balance to zero.
+ * amount that brings the balance to zero. Pay Now enters this month's budget
+ * as a cleared payment from the Bill Money account.
  */
 export function QuickBudgetMenu({
   categoryId,
   month,
   onSelect,
+  onPaid,
 }: QuickBudgetMenuProps) {
   const { t } = useTranslation();
   const format = useFormat();
+  const dispatch = useDispatch();
+  const { data: accounts = [] } = useAccounts();
+  const { data: terms = [] } = useDebtTerms();
+  const { data: categoryData } = useCategories();
+  const { data: payees = [] } = usePayees();
   const [showCalculator, setShowCalculator] = useState(false);
   const { data: values } = useQuery({
     queryKey: ['quick-budget-values', categoryId, month],
@@ -65,6 +81,65 @@ export function QuickBudgetMenu({
       amount: values?.balanceToZero,
     },
   ];
+
+  // Pay Now needs a Bill Money account; a bill that is a debt's payment
+  // category goes on to that debt as a transfer.
+  const billMoney = findBillMoney(accounts);
+  const debt = billMoney
+    ? debtAccountFor(
+        categoryId,
+        accounts,
+        terms,
+        categoryData?.list ?? [],
+        billMoney.id,
+      )
+    : null;
+  const payAmount = values?.budgeted;
+  const canPay = billMoney != null && payAmount != null && payAmount > 0;
+
+  async function pay() {
+    if (!billMoney || !canPay) {
+      return;
+    }
+    const transferTo = debt
+      ? payees.find(payee => payee.transfer_acct === debt.id)?.id
+      : undefined;
+    try {
+      await payNow({
+        accountId: billMoney.id,
+        categoryId,
+        amount: payAmount,
+        transferTo,
+      });
+      dispatch(
+        addNotification({
+          notification: {
+            type: 'message',
+            message: transferTo
+              ? t('Paid {{amount}} from {{from}} to {{to}}.', {
+                  amount: format(payAmount, 'financial'),
+                  from: billMoney.name,
+                  to: debt?.name,
+                })
+              : t('Entered {{amount}} in {{account}}.', {
+                  amount: format(payAmount, 'financial'),
+                  account: billMoney.name,
+                }),
+          },
+        }),
+      );
+      onPaid();
+    } catch {
+      dispatch(
+        addNotification({
+          notification: {
+            type: 'error',
+            message: t('Could not enter the payment.'),
+          },
+        }),
+      );
+    }
+  }
 
   if (showCalculator) {
     return (
@@ -132,6 +207,35 @@ export function QuickBudgetMenu({
         </span>
         <SvgCalculator width={14} height={14} />
       </View>
+      {billMoney && (
+        <View
+          role="menuitem"
+          aria-disabled={!canPay}
+          onClick={() => void pay()}
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'flex-end',
+            gap: 6,
+            marginTop: 3,
+            padding: '6px 12px 3px 24px',
+            borderTop: `1px solid ${theme.tableBorder}`,
+            cursor: canPay ? 'pointer' : 'default',
+            ':hover': canPay
+              ? {
+                  backgroundColor: theme.menuItemBackgroundHover,
+                  color: theme.menuItemTextHover,
+                }
+              : undefined,
+          }}
+        >
+          <span>
+            {t('Pay Now from {{account}}:', { account: billMoney.name })}
+          </span>
+          <FinancialText style={{ minWidth: 60, textAlign: 'right' }}>
+            {payAmount == null ? '…' : format(payAmount, 'financial')}
+          </FinancialText>
+        </View>
+      )}
     </View>
   );
 }
