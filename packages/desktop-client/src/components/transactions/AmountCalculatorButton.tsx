@@ -8,6 +8,7 @@ import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
 import { BudgetCalculator } from '#components/budget/envelope/BudgetCalculator';
+import { isTouchDevice } from '#util/isTouchDevice';
 
 type AmountCalculatorButtonProps = {
   /** The amount in the field now, in cents */
@@ -26,6 +27,7 @@ export function AmountCalculatorButton({
   const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const isTouch = isTouchDevice();
 
   return (
     <>
@@ -38,10 +40,10 @@ export function AmountCalculatorButton({
         onPress={() => setIsOpen(true)}
         style={{
           position: 'absolute',
-          right: 3,
-          top: 3,
-          width: 16,
-          height: 16,
+          // On touch it's bigger and sits beside the cell, clear of the digits
+          ...(isTouch
+            ? { right: '100%', top: -4, width: 32, height: 32 }
+            : { right: 3, top: 3, width: 16, height: 16 }),
           padding: 0,
           zIndex: 101,
           borderRadius: 2,
@@ -50,7 +52,7 @@ export function AmountCalculatorButton({
           color: theme.pageText,
         }}
       >
-        <SvgCheveronDown width={12} height={12} />
+        <SvgCheveronDown width={isTouch ? 18 : 12} height={isTouch ? 18 : 12} />
       </Button>
       <Popover
         triggerRef={triggerRef}

@@ -35,6 +35,7 @@ import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useSyncStatus } from '#hooks/useSyncStatus';
 import { useDispatch } from '#redux';
 import * as bindings from '#spreadsheet/bindings';
+import { isTouchDevice } from '#util/isTouchDevice';
 
 import { AccountSyncCheck } from './accounts/AccountSyncCheck';
 import { AnimatedRefresh } from './AnimatedRefresh';
@@ -318,7 +319,13 @@ export function Titlebar({ style }: TitlebarProps) {
         <Button
           aria-label={t('Sidebar menu')}
           variant="bare"
-          style={{ marginRight: 8 }}
+          // A finger needs a bigger target than the icon; the negative
+          // margins keep the icon and its neighbors where they were
+          style={
+            isTouchDevice()
+              ? { padding: 16, margin: '-16px -8px -16px -16px' }
+              : { marginRight: 8 }
+          }
           onHoverStart={e => {
             if (e.pointerType === 'mouse') {
               sidebar.setHidden(false);

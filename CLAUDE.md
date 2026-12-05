@@ -315,6 +315,9 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
   - Performance: rows are memoized, so props passed to `Transaction` must stay
     stable (memoized callbacks, `useAmountColumnWidths` memoized). A new
     function or object per render re-renders every row on each click.
+- On touch devices the sidebar menu button has a 47px tap area (padding with
+  negative margins, so nothing moves) and the amount ▼ buttons in budget and
+  register cells are 28-32px.
 - **Touch devices** (phones, tablets, the owner's iPhone Duo; detected with
   `isTouchDevice()` from `#util/isTouchDevice`, i.e. `pointer: coarse` /
   `hover: none`), while the wide layout is shown:

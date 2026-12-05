@@ -35,6 +35,7 @@ import { useSheetValue } from '#hooks/useSheetValue';
 import { useUndo } from '#hooks/useUndo';
 import type { Binding, SheetFields } from '#spreadsheet';
 import { envelopeBudget } from '#spreadsheet/bindings';
+import { isTouchDevice } from '#util/isTouchDevice';
 import type { CategoryGroupMonthProps, CategoryMonthProps } from '..';
 
 import { BalanceMovementMenu } from './BalanceMovementMenu';
@@ -504,10 +505,9 @@ export const ExpenseCategoryMonth = memo(function ExpenseCategoryMonth({
             onPress={() => setQuickMenuOpen(true)}
             style={{
               position: 'absolute',
-              right: -18,
-              top: 3,
-              width: 16,
-              height: 16,
+              ...(isTouchDevice()
+                ? { right: -34, top: -5, width: 32, height: 32 }
+                : { right: -18, top: 3, width: 16, height: 16 }),
               padding: 0,
               zIndex: 101,
               borderRadius: 2,
@@ -516,7 +516,10 @@ export const ExpenseCategoryMonth = memo(function ExpenseCategoryMonth({
               color: theme.pageText,
             }}
           >
-            <SvgCheveronDown width={12} height={12} />
+            <SvgCheveronDown
+              width={isTouchDevice() ? 18 : 12}
+              height={isTouchDevice() ? 18 : 12}
+            />
           </Button>
         )}
         <Popover
