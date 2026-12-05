@@ -391,7 +391,10 @@ const TransactionHeader = memo(
           borderTopWidth: 1,
           borderBottomWidth: 1,
           borderColor: theme.registerHeaderDivider,
-          ...(isYnab && { fontSize: 14, ...getYnabColumnWidths('header') }),
+          ...(isYnab && {
+            fontSize: 14,
+            ...getYnabColumnWidths('header', amountColumnWidths.amount),
+          }),
         }}
         height={isYnab ? YNAB_HEADER_HEIGHT : undefined}
         data-testid="transaction-table-header"
@@ -840,11 +843,13 @@ const ynabTouchColumnWidths = {
 // like YNAB 4's iPhone app: payee over category, with the date and amounts
 // beside them. The row is a grid so the existing cells can be placed in it.
 const YNAB_PHONE_ROW_HEIGHT = 46;
-const PHONE_COLUMNS = '24px 78px minmax(0, 1fr) 60px 60px 32px';
+function phoneColumns(amountWidth: number) {
+  return `24px 72px minmax(0, 1fr) ${amountWidth}px ${amountWidth}px 32px`;
+}
 
-const ynabPhoneRow = {
+const ynabPhoneRow = (amountWidth: number) => ({
   display: 'grid',
-  gridTemplateColumns: PHONE_COLUMNS,
+  gridTemplateColumns: phoneColumns(amountWidth),
   gridTemplateRows: '1fr 1fr',
   '& > *': { minWidth: 0, width: 'auto', flex: 'none', gridColumn: 'auto' },
   '& > div:first-of-type': { gridColumn: 1, gridRow: '1 / span 2' },
@@ -868,11 +873,11 @@ const ynabPhoneRow = {
   '& > [data-testid="debit"]': { gridColumn: 4, gridRow: '1 / span 2' },
   '& > [data-testid="credit"]': { gridColumn: 5, gridRow: '1 / span 2' },
   '& > [data-testid="cleared"]': { gridColumn: 6, gridRow: '1 / span 2' },
-};
+});
 
-const ynabPhoneHeader = {
+const ynabPhoneHeader = (amountWidth: number) => ({
   display: 'grid',
-  gridTemplateColumns: PHONE_COLUMNS,
+  gridTemplateColumns: phoneColumns(amountWidth),
   '& > *': { minWidth: 0, width: 'auto', flex: 'none', gridColumn: 'auto' },
   '& > div:first-of-type': { gridColumn: 1 },
   '& > [data-testid="date"]': { gridColumn: 2 },
@@ -882,15 +887,17 @@ const ynabPhoneHeader = {
   '& > [data-testid="debit"]': { gridColumn: 4 },
   '& > [data-testid="credit"]': { gridColumn: 5 },
   '& > [data-testid="cleared"]': { gridColumn: 6 },
-};
+});
 
 function isPhoneRegister() {
   return window.innerWidth < 520 && isTouchDevice();
 }
 
-function getYnabColumnWidths(kind: 'row' | 'header' = 'row') {
+function getYnabColumnWidths(kind: 'row' | 'header' = 'row', amountWidth = 64) {
   if (isPhoneRegister()) {
-    return kind === 'row' ? ynabPhoneRow : ynabPhoneHeader;
+    return kind === 'row'
+      ? ynabPhoneRow(amountWidth)
+      : ynabPhoneHeader(amountWidth);
   }
   return isTouchDevice() ? ynabTouchColumnWidths : ynabColumnWidths;
 }
@@ -2822,7 +2829,7 @@ const Transaction = memo(function Transaction({
             },
           }),
           ...style,
-          ...(isYnab && getYnabColumnWidths()),
+          ...(isYnab && getYnabColumnWidths('row', amountColumnWidths.amount)),
           ...(showEditBar && {
             outline: `1px solid ${theme.registerEditingBorder}`,
             outlineOffset: -1,
