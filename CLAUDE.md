@@ -314,7 +314,9 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
     managers stay out of them.
   - Performance: rows are memoized, so props passed to `Transaction` must stay
     stable (memoized callbacks, `useAmountColumnWidths` memoized). A new
-    function or object per render re-renders every row on each click.
+    function or object per render re-renders every row on each click. `useAmountColumnWidths`
+    formats only the largest values: formatting every row took most of the
+    time after adding a transaction.
 - On touch devices the sidebar menu button has a 47px tap area (padding with
   negative margins, so nothing moves) and the amount ▼ buttons in budget and
   register cells are 28-32px.

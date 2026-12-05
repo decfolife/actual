@@ -231,12 +231,22 @@ export function useAmountColumnWidths(
     // payee and category keep some room
     const isPhoneWide = window.innerWidth < 520 && isTouchDevice();
     const minAmount = isPhoneWide ? 64 : DEFAULT_AMOUNT_COLUMN_WIDTHS.amount;
-    const debitCreditValues = transactions.map(t =>
-      integerToCurrency(Math.abs(t.amount ?? 0)),
+    // Only the extremes are formatted: they're the longest, and formatting
+    // every amount takes seconds on an account with years of history
+    let maxAmount = 0;
+    for (const transaction of transactions) {
+      maxAmount = Math.max(maxAmount, Math.abs(transaction.amount ?? 0));
+    }
+    let minBalance = 0;
+    let maxBalance = 0;
+    for (const balance of balances ? Object.values(balances) : []) {
+      minBalance = Math.min(minBalance, balance);
+      maxBalance = Math.max(maxBalance, balance);
+    }
+    const debitCreditValues = [integerToCurrency(maxAmount)];
+    const balanceValues = [minBalance, maxBalance].map(balance =>
+      integerToCurrency(balance),
     );
-    const balanceValues = balances
-      ? Object.values(balances).map(balance => integerToCurrency(balance))
-      : [];
 
     return {
       amount: measureAmountColumnWidth(debitCreditValues, minAmount),
