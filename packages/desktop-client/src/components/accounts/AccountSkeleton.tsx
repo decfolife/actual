@@ -1,8 +1,11 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import { keyframes } from '@emotion/css';
+
+import { reloadIfBackendDead } from '#util/backendWatchdog';
 
 const shimmer = keyframes({
   '0%': { opacity: 0.55 },
@@ -13,6 +16,7 @@ const shimmer = keyframes({
 const ROW_HEIGHT = 25;
 const HEADER_HEIGHT = 28;
 const ROW_COUNT = 40;
+const STUCK_AFTER_MS = 8000;
 
 // Placeholder bar widths per column, varied a little row to row
 const COLUMNS: { width: number | string; bar: number[]; align?: 'right' }[] = [
@@ -30,6 +34,14 @@ const COLUMNS: { width: number | string; bar: number[]; align?: 'right' }[] = [
  */
 export function AccountSkeleton() {
   const { t } = useTranslation();
+
+  // Stuck loading for this long: the backend may have been suspended while
+  // the app was in the background
+  useEffect(() => {
+    const timer = setTimeout(() => void reloadIfBackendDead(), STUCK_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <View
       role="status"

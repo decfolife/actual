@@ -33,6 +33,7 @@ import {
   useTheme,
 } from '#style';
 import { signOut } from '#users/usersSlice';
+import { reloadIfBackendDead } from '#util/backendWatchdog';
 import { ExposeNavigate } from '#util/router-tools';
 
 import { AppBackground } from './AppBackground';
@@ -187,6 +188,11 @@ export function App() {
     hasHiddenScrollbars(),
   );
   const dispatch = useDispatch();
+
+  // Coming back to the app: if the backend was suspended meanwhile, reload
+  useOnVisible(async () => {
+    await reloadIfBackendDead();
+  });
 
   useOnVisible(async () => {
     console.debug('triggering sync because of visibility change');

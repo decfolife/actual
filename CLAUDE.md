@@ -258,6 +258,12 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5007/   # expect 200
 - Scheduled transactions are listed after the newest transaction
   (`previewAtBottom`). Their status icon opens Enter now / Enter on its date /
   Skip / Edit schedule.
+- Backend watchdog (`util/backendWatchdog.ts`): iOS can suspend the backend
+  worker while the app sits in the background, leaving every request hanging
+  (an account stuck on its skeleton until the app is closed and reopened).
+  The app probes the backend when it becomes visible, and the skeleton does so
+  after 8s; if there's no answer within 4s the page reloads (at most once per
+  30s).
 - The grid is hidden behind a skeleton (`AccountSkeleton.tsx`) only on an
   account's first load, then appears once, in its final layout.
 - Header (`Header.tsx`): one compact row; Edit Transactions ▼ (always shown,
