@@ -176,6 +176,11 @@ export function DebtPayoffSchedule({
                   const notes = [
                     clears && t('This payment pays off the debt'),
                     made != null &&
+                      made !== paid &&
+                      t('Planned {{amount}}', {
+                        amount: privacyMode ? '•••' : money(paid),
+                      }),
+                    made != null &&
                       t('Paid {{amount}}', {
                         amount: privacyMode ? '•••' : money(made),
                       }),
@@ -198,7 +203,7 @@ export function DebtPayoffSchedule({
                     >
                       <PrivacyFilter>
                         {clears ? '*' : ''}
-                        {money(paid)}
+                        {money(made ?? paid)}
                       </PrivacyFilter>
                     </td>
                   );
