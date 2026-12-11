@@ -455,3 +455,4 @@ How to add it (follow the Age of Money report, the simplest recent example):
 - Balance adjustments are uncategorized (could default to "To be Budgeted").
 
 - Debt Payoff counts a payment as made within $1 of the minimum (minimums are often entered rounded), and the payee list hides plain payees named "Transfer : X" (YNAB 4 import leftovers): picking one saves no transfer, so the other account gets nothing.
+- Debt Payoff chart: clicking a month then "Set account balances to <month>" (with a confirm step) adds a Manual Balance Adjustment to each debt account so its balance matches that month's projection (`applyBalances` in DebtPayoff.tsx).

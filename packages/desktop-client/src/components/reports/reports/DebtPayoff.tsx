@@ -30,6 +30,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { q } from '@actual-app/core/shared/query';
 import type { DebtTermsEntity } from '@actual-app/core/types/models';
 
+import { createBalanceAdjustment } from '#accounts/reconciliation';
 import { CategoryAutocomplete } from '#components/autocomplete/CategoryAutocomplete';
 import { isImportedHiddenGroup } from '#components/budget/HiddenCategoriesRow';
 import { withTotalSymbol } from '#components/budget/util';
@@ -396,6 +397,33 @@ export function DebtPayoff() {
         notification: {
           type: missing ? 'warning' : 'message',
           message: [updated, skipped].filter(Boolean).join(' '),
+        },
+      }),
+    );
+  }
+
+  /** Adjust each debt account's balance to what the chart shows for a month. */
+  async function applyBalances(point: DebtPayoffPoint) {
+    let adjusted = 0;
+    for (const d of debts) {
+      const target = -Number(point[d.id] ?? 0);
+      const diff = target - (balances[d.id] ?? 0);
+      if (diff !== 0) {
+        await createBalanceAdjustment(d.id, diff);
+        adjusted++;
+      }
+    }
+    dispatch(
+      addNotification({
+        notification: {
+          type: 'message',
+          message: t(
+            'Balances set to {{month}}: {{count}} accounts adjusted.',
+            {
+              month: point.month,
+              count: adjusted,
+            },
+          ),
         },
       }),
     );
@@ -983,6 +1011,7 @@ export function DebtPayoff() {
                   color: colors[d.id],
                 }))}
                 data={chartData}
+                onApplyBalances={applyBalances}
               />
             </DebtCard>
           )}

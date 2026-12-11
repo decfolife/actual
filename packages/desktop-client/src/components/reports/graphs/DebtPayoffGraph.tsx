@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { Button } from '@actual-app/components/button';
 import { theme } from '@actual-app/components/theme';
 import { css } from '@emotion/css';
 import {
@@ -44,6 +46,8 @@ export type DebtPayoffPoint = { month: string } & Record<
 type DebtPayoffGraphProps = {
   series: DebtPayoffSeries[];
   data: DebtPayoffPoint[];
+  /** Sets the accounts' balances to those of a month; click the chart to pick one */
+  onApplyBalances?: (point: DebtPayoffPoint) => Promise<void>;
 };
 
 function Swatch({ color }: { color: string }) {
@@ -119,91 +123,163 @@ function BalancesTooltip({
   );
 }
 
-export function DebtPayoffGraph({ series, data }: DebtPayoffGraphProps) {
+export function DebtPayoffGraph({
+  series,
+  data,
+  onApplyBalances,
+}: DebtPayoffGraphProps) {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const pickedPoint = picked != null ? data[picked] : undefined;
   const format = useFormat();
   const privacyMode = usePrivacyMode();
   const animationProps = useRechartsAnimation();
 
   return (
-    <Container style={{ height: 380 }}>
-      {(width, height) => (
-        <AreaChart
-          width={width}
-          height={height}
-          data={data}
-          margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
-        >
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
-          <XAxis
-            dataKey="month"
-            tick={{ fill: theme.tableText, fontSize: 13 }}
-            tickLine={{ stroke: theme.tableText }}
-            minTickGap={30}
-          />
-          <YAxis
-            tickFormatter={value =>
-              privacyMode ? '•••' : format(value, 'financial-no-decimals')
-            }
-            tick={{ fill: theme.tableText, fontSize: 13 }}
-            tickLine={{ stroke: theme.tableText }}
-            width={80}
-          />
-          {/* The default legend and popout are colored like the area
+    <>
+      <Container style={{ height: 380 }}>
+        {(width, height) => (
+          <AreaChart
+            width={width}
+            height={height}
+            data={data}
+            onClick={state => {
+              const i = Number(state?.activeTooltipIndex);
+              if (Number.isInteger(i) && i > 0) {
+                setPicked(i);
+                setConfirming(false);
+              }
+            }}
+            margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis
+              dataKey="month"
+              tick={{ fill: theme.tableText, fontSize: 13 }}
+              tickLine={{ stroke: theme.tableText }}
+              minTickGap={30}
+            />
+            <YAxis
+              tickFormatter={value =>
+                privacyMode ? '•••' : format(value, 'financial-no-decimals')
+              }
+              tick={{ fill: theme.tableText, fontSize: 13 }}
+              tickLine={{ stroke: theme.tableText }}
+              width={80}
+            />
+            {/* The default legend and popout are colored like the area
               outlines, which match the background */}
-          <Legend
-            verticalAlign="bottom"
-            content={() => (
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'center',
-                  columnGap: 16,
-                  color: theme.tableText,
-                  fontSize: 13,
+            <Legend
+              verticalAlign="bottom"
+              content={() => (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'center',
+                    columnGap: 16,
+                    color: theme.tableText,
+                    fontSize: 13,
+                  }}
+                >
+                  {series.map(s => (
+                    <span
+                      key={s.id}
+                      style={{ display: 'flex', alignItems: 'center' }}
+                    >
+                      <Swatch color={s.color} />
+                      {s.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            />
+            <Tooltip
+              isAnimationActive={false}
+              // Above the legend when the list is taller than the chart
+              wrapperStyle={{ zIndex: 1000 }}
+              content={({ active, payload }) =>
+                active && payload?.length ? (
+                  <BalancesTooltip
+                    point={payload[0].payload as DebtPayoffPoint}
+                    series={series}
+                  />
+                ) : null
+              }
+            />
+            {series.map(s => (
+              <Area
+                key={s.id}
+                type="monotone"
+                stackId="debt"
+                dataKey={s.id}
+                name={s.name}
+                stroke={theme.tableBackground}
+                strokeWidth={1}
+                fill={s.color}
+                fillOpacity={0.95}
+                {...animationProps}
+              />
+            ))}
+          </AreaChart>
+        )}
+      </Container>
+      {onApplyBalances && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+            marginTop: 8,
+            color: theme.tableText,
+            fontSize: 13,
+          }}
+        >
+          {!pickedPoint ? (
+            <span style={{ color: theme.pageTextSubdued }}>
+              <Trans>
+                Click a month on the chart to set the account balances to it.
+              </Trans>
+            </span>
+          ) : confirming ? (
+            <>
+              <span>
+                {t(
+                  'Add a balance adjustment to each account so its balance is as projected for {{month}}?',
+                  { month: pickedPoint.month },
+                )}
+              </span>
+              <Button
+                variant="primary"
+                isDisabled={busy}
+                onPress={async () => {
+                  setBusy(true);
+                  try {
+                    await onApplyBalances(pickedPoint);
+                  } finally {
+                    setBusy(false);
+                    setConfirming(false);
+                  }
                 }}
               >
-                {series.map(s => (
-                  <span
-                    key={s.id}
-                    style={{ display: 'flex', alignItems: 'center' }}
-                  >
-                    <Swatch color={s.color} />
-                    {s.name}
-                  </span>
-                ))}
-              </div>
-            )}
-          />
-          <Tooltip
-            isAnimationActive={false}
-            // Above the legend when the list is taller than the chart
-            wrapperStyle={{ zIndex: 1000 }}
-            content={({ active, payload }) =>
-              active && payload?.length ? (
-                <BalancesTooltip
-                  point={payload[0].payload as DebtPayoffPoint}
-                  series={series}
-                />
-              ) : null
-            }
-          />
-          {series.map(s => (
-            <Area
-              key={s.id}
-              type="monotone"
-              stackId="debt"
-              dataKey={s.id}
-              name={s.name}
-              stroke={theme.tableBackground}
-              strokeWidth={1}
-              fill={s.color}
-              fillOpacity={0.95}
-              {...animationProps}
-            />
-          ))}
-        </AreaChart>
+                <Trans>Confirm</Trans>
+              </Button>
+              <Button isDisabled={busy} onPress={() => setConfirming(false)}>
+                <Trans>Cancel</Trans>
+              </Button>
+            </>
+          ) : (
+            <Button onPress={() => setConfirming(true)}>
+              {t('Set account balances to {{month}}', {
+                month: pickedPoint.month,
+              })}
+            </Button>
+          )}
+        </div>
       )}
-    </Container>
+    </>
   );
 }
