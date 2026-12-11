@@ -20,9 +20,18 @@ describe('isMonthPaid', () => {
   const owing = { minPayment: 5000, balance: -100000 };
 
   it('needs at least the minimum payment', () => {
-    expect(isMonthPaid({ ...owing, paid: 4999 })).toBe(false);
+    expect(isMonthPaid({ ...owing, paid: 4800 })).toBe(false);
     expect(isMonthPaid({ ...owing, paid: 5000 })).toBe(true);
     expect(isMonthPaid({ ...owing, paid: 20000 })).toBe(true);
+  });
+
+  it('allows a dollar short of a rounded minimum', () => {
+    // $608.75 paid against a minimum entered as $609
+    expect(isMonthPaid({ ...owing, minPayment: 60900, paid: 60875 })).toBe(
+      true,
+    );
+    expect(isMonthPaid({ ...owing, paid: 4900 })).toBe(true);
+    expect(isMonthPaid({ ...owing, paid: 4899 })).toBe(false);
   });
 
   it('counts any payment when no minimum is entered', () => {

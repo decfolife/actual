@@ -453,3 +453,5 @@ How to add it (follow the Age of Money report, the simplest recent example):
 - The iPhone in its narrow layout uses Actual's mobile UI, which this fork
   hasn't restyled.
 - Balance adjustments are uncategorized (could default to "To be Budgeted").
+
+- Debt Payoff counts a payment as made within $1 of the minimum (minimums are often entered rounded), and the payee list hides plain payees named "Transfer : X" (YNAB 4 import leftovers): picking one saves no transfer, so the other account gets nothing.

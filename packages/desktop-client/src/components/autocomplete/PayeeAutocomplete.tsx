@@ -103,6 +103,13 @@ function filterActivePayees<T extends PayeeEntity>(
   return accounts ? (getActivePayees(payees, accounts) as T[]) : payees;
 }
 
+// An ordinary payee named like a transfer ("Transfer : Account", as YNAB 4
+// imports leave behind) looks the same as the real one in the list, but picking
+// it makes no transfer, so the other account never receives the money.
+function isTransferLookalike(payee: PayeeEntity) {
+  return !payee.transfer_acct && /^transfer\s*:/i.test(payee.name ?? '');
+}
+
 function filterTransferPayees<T extends PayeeEntity>(payees: T[]): T[] {
   return payees.filter(payee => !!payee.transfer_acct);
 }
@@ -416,7 +423,9 @@ export function PayeeAutocomplete({
   const payeeSuggestions: PayeeAutocompleteItem[] = useMemo(() => {
     const suggestions = getPayeeSuggestions(commonPayees, payees);
 
-    let filteredSuggestions: PayeeAutocompleteItem[] = [...suggestions];
+    let filteredSuggestions: PayeeAutocompleteItem[] = suggestions.filter(
+      p => !isTransferLookalike(p),
+    );
 
     if (!showInactivePayees) {
       filteredSuggestions = filterActivePayees(filteredSuggestions, accounts);

@@ -9,9 +9,13 @@ export function paidByAccount(
   return totals;
 }
 
+/** Cents a payment may fall short of a rounded minimum and still count. */
+const ROUNDING_SLACK = 100;
+
 /**
- * Whether a month's payment to a debt is made: it adds up to at least the
- * minimum, or it cleared the debt. With no minimum entered, any payment counts.
+ * Whether a month's payment to a debt is made: it adds up to the minimum
+ * (give or take a dollar, since minimums are often entered rounded), or it
+ * cleared the debt. With no minimum entered, any payment counts.
  * `balance` is the account's balance, negative while money is owed.
  */
 export function isMonthPaid({
@@ -23,5 +27,5 @@ export function isMonthPaid({
   minPayment: number;
   balance: number;
 }): boolean {
-  return paid > 0 && (paid >= minPayment || balance >= 0);
+  return paid > 0 && (paid >= minPayment - ROUNDING_SLACK || balance >= 0);
 }
